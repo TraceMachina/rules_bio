@@ -1,0 +1,13 @@
+load("//bio:defs.bzl", "fastq_qc")
+
+fastq_qc(
+    name = "tiny",
+    fastq = "tiny.fastq",
+)
+
+sh_test(
+    name = "tiny_qc_test",
+    srcs = ["diff_test.sh"],
+    args = ["$(location :tiny)", "$(location expected_qc.txt)"],
+    data = [":tiny", "expected_qc.txt"],
+)

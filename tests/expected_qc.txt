@@ -1,0 +1,4 @@
+reads	2
+bases	18
+mean_quality	40.00
+gc_percent	55.56
