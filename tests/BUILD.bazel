@@ -3,6 +3,8 @@ load("//bio:defs.bzl", "fastq_qc")
 fastq_qc(
     name = "tiny",
     fastq = "tiny.fastq",
+    sample = "tiny",
+    platform = "nanopore",
 )
 
 sh_test(
