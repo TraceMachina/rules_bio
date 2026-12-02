@@ -33,6 +33,63 @@ action with declared inputs and outputs, and the whole graph is hashed.
 - **Hermetic:** actions see only their declared inputs, so an output cannot
   depend on a file that is not in the graph.
 
+## What the pipeline does
+
+The first pipeline in `rules_bio` identifies which bacteria are present in
+a sample, and in what proportions, from DNA sequencing reads. This is the
+core question in microbiome studies: what lives in this gut, soil, water
+or clinical swab, and how does that community differ between conditions?
+
+### The 16S approach
+
+Sequencing every genome in a mixed bacterial community is expensive and
+hard to interpret. Instead, most studies sequence a single marker gene
+that every bacterium carries: the **16S ribosomal RNA gene**. It is about
+1,500 base pairs long and has two useful properties.
+
+- **Conserved regions** are nearly identical across all bacteria. PCR
+  primers designed against them amplify the gene from every species in
+  the sample at once, without knowing in advance what is there.
+- **Hypervariable regions** between them (named V1 through V9) differ
+  between species. Reading those regions and matching them against a
+  reference database of known 16S sequences tells you which bacterium
+  each read came from.
+
+A typical run amplifies one or two hypervariable regions, for example
+V3-V4 on Illumina or the full gene on Nanopore, and sequences the
+resulting fragments. The output is a FASTQ file per sample containing
+tens of thousands to millions of reads, each a noisy snapshot of one
+bacterium's 16S gene.
+
+### From reads to a species table
+
+The pipeline turns those FASTQ files into a table of species counts per
+sample in four steps.
+
+| Step | Rule | What happens | Why it matters |
+|---|---|---|---|
+| 1. Quality control | `fastq_qc` | Count reads and bases, compute mean quality and GC content | Catches failed runs and contaminated samples before any compute is spent on them |
+| 2. Trimming | `trim_reads` | Remove PCR primer sequences and low-quality bases from read ends | Primer bases are synthetic and would mismatch every reference. Low-quality tails cause false species calls |
+| 3. Classification | `classify_16s` | Align each read to a 16S reference database such as SILVA using minimap2 and assign it a taxon | This is the identification step. A read that matches a reference at high identity is called as that species or genus |
+| 4. Aggregation | `abundance_table` | Count reads per taxon for every sample and assemble a samples-by-species matrix | Downstream statistics, plots and comparisons all start from this table |
+
+The result is the standard input for ecological analysis: alpha
+diversity within a sample, beta diversity between samples, and
+differential abundance between groups.
+
+### Where Bazel helps specifically
+
+- The reference database is the single largest source of
+  irreproducibility in 16S studies. Pinning it by hash as a
+  `TaxonomyDbInfo` dependency means two labs running the same BUILD file
+  get the same species calls.
+- Classification is the expensive step. With a remote cache, adding a
+  new sample to a study re-runs classification only for that sample.
+- `FastqInfo` carries the sequencing platform, so trimming and
+  classification can pick parameters suited to short accurate Illumina
+  reads or long error-prone Nanopore reads without the user repeating
+  that choice at every step.
+
 ## Architecture
 
 The repository is organised in four layers. Lower layers know nothing
