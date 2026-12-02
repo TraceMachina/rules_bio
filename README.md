@@ -1,2 +1,2 @@
 # rules_bio
-Bazel rules for Bioinformatics Pipelines
+Bazel rules for running Bioinformatics Pipelines
