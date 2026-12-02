@@ -139,7 +139,7 @@ flowchart TB
 |---|---|---|
 | `fastq_qc` | Read count, bases, mean quality, GC% for a FASTQ | merged ([#1](https://github.com/modernmedici/rules_bio/pull/1)) |
 | `FastqInfo` | Provider carrying reads, sample and platform | merged ([#2](https://github.com/modernmedici/rules_bio/pull/2)) |
-| `golden_output_test` | Compares an output file to an expected file | on `add-fastq-info` ([#3](https://github.com/modernmedici/rules_bio/pull/3)), not yet on main |
+| `golden_output_test` | Compares an output file to an expected file | merged ([#6](https://github.com/modernmedici/rules_bio/pull/6)) |
 | `trim_reads` | Adapter and quality trimming | planned |
 | `classify_16s` | Taxonomic classification of 16S reads | planned |
 | `abundance_table` | Per-sample taxon abundance table | planned |
@@ -342,7 +342,7 @@ bazel test //tests/...
 ```
 
 The `tests/` directory runs `fastq_qc` on a tiny two-read FASTQ and checks
-the report against a golden file.
+the report against a golden file with `golden_output_test`.
 
 ## License
 
