@@ -33,6 +33,49 @@ action with declared inputs and outputs, and the whole graph is hashed.
 - **Hermetic:** actions see only their declared inputs, so an output cannot
   depend on a file that is not in the graph.
 
+## Architecture
+
+The repository is organised in four layers. Lower layers know nothing
+about the ones above them.
+
+```mermaid
+flowchart TB
+    subgraph L1["1. Foundations"]
+        direction LR
+        tc["Toolchains<br/>pinned minimap2, seqkit, python"]
+        data["Data fetching<br/>SRA reads + 16S database, pinned by hash"]
+        test["Test helpers<br/>golden_output_test, tiny mock data"]
+    end
+
+    subgraph L2["2. Providers (envelopes between rules)"]
+        direction LR
+        fi["FastqInfo<br/>reads, sample name, platform"]
+        ci["ClassificationInfo<br/>per-read taxa"]
+        ti["TaxonomyDbInfo<br/>reference database"]
+    end
+
+    subgraph L3["3. Analysis rules"]
+        qc["fastq_qc ✅ done"] --> trim["trim_reads<br/>remove primers + low quality"]
+        trim --> cls["classify_16s<br/>reads → species per read"]
+        cls --> abund["abundance_table<br/>samples × species counts"]
+    end
+
+    subgraph L4["4. Pipelines (user-facing macros)"]
+        pipe["microbiome_16s_pipeline(name, samples, db)"]
+    end
+
+    L1 --> L2
+    L2 --> L3
+    L3 --> L4
+```
+
+| Layer | Contents | Purpose |
+|---|---|---|
+| **Foundations** | Toolchains for minimap2, seqkit and Python; repository rules that fetch SRA reads and a 16S reference database pinned by hash; `golden_output_test` and tiny mock FASTQ data | Everything a rule needs to run hermetically and be tested |
+| **Providers** | `FastqInfo`, `ClassificationInfo`, `TaxonomyDbInfo` | Typed envelopes that carry files plus metadata between rules, so a rule declares what it accepts rather than guessing from filenames |
+| **Analysis rules** | `fastq_qc`, `trim_reads`, `classify_16s`, `abundance_table` | One rule per pipeline step. Each consumes providers from the layer below and emits new ones |
+| **Pipelines** | `microbiome_16s_pipeline` | Macros that wire the analysis rules together for a common study design, so most users never write a rule-by-rule BUILD file |
+
 ## Rules
 
 | Rule | What it does | Status |
@@ -43,6 +86,9 @@ action with declared inputs and outputs, and the whole graph is hashed.
 | `trim_reads` | Adapter and quality trimming | planned |
 | `classify_16s` | Taxonomic classification of 16S reads | planned |
 | `abundance_table` | Per-sample taxon abundance table | planned |
+| `ClassificationInfo` | Provider carrying per-read taxonomic assignments | planned |
+| `TaxonomyDbInfo` | Provider carrying a pinned 16S reference database | planned |
+| `microbiome_16s_pipeline` | Macro wiring QC, trimming, classification and abundance for many samples | planned |
 
 ### `fastq_qc`
 
@@ -130,23 +176,31 @@ The `actual` target must produce exactly one file.
 
 ## Chaining rules into a pipeline
 
-Rules pass data to each other in two ways. `DefaultInfo` carries the
-output files, which is how a test or a downstream `genrule` sees them.
-`FastqInfo` carries the reads plus sample metadata, which is how the
-sequencing-aware rules see them.
+Rules pass data to each other through providers. `DefaultInfo` carries
+the output files, which is how a test or a downstream `genrule` sees
+them. The typed providers carry files plus metadata, which is how the
+sequencing-aware rules see them:
+
+| Provider | Emitted by | Consumed by |
+|---|---|---|
+| `FastqInfo` | `fastq_qc`, `trim_reads` | `trim_reads`, `classify_16s` |
+| `TaxonomyDbInfo` | database fetch rules | `classify_16s` |
+| `ClassificationInfo` | `classify_16s` | `abundance_table` |
 
 Here is the intended shape of a 16S amplicon pipeline once the planned
-rules land. Each arrow is a `FastqInfo` or file dependency, and Bazel
-re-runs only the steps whose inputs changed.
+rules land. Each arrow is a provider dependency, and Bazel re-runs only
+the steps whose inputs changed.
 
 ```
 sample1.fastq
     │
     ├──▶ fastq_qc ──────────────▶ sample1_qc.txt ──▶ golden_output_test
     │
-    └──▶ trim_reads ──▶ (FastqInfo) ──▶ classify_16s ──▶ abundance_table
-                                                              ▲
-sample2.fastq ──▶ trim_reads ──▶ (FastqInfo) ──▶ classify_16s ┘
+    └──▶ trim_reads ──(FastqInfo)──▶ classify_16s ──(ClassificationInfo)──▶ abundance_table
+                                        ▲                                        ▲
+                       @silva (TaxonomyDbInfo)                                   │
+                                                                                 │
+sample2.fastq ──▶ trim_reads ──(FastqInfo)──▶ classify_16s ──(ClassificationInfo)┘
 ```
 
 In BUILD form:
@@ -168,13 +222,13 @@ trim_reads(                     # planned
 
 classify_16s(                   # planned
     name = "sample1_taxa",
-    src = ":sample1_trimmed",
-    database = "@silva//:138",  # pinned by hash in MODULE.bazel
+    src = ":sample1_trimmed",   # FastqInfo
+    database = "@silva//:138",  # TaxonomyDbInfo, pinned by hash in MODULE.bazel
 )
 
 abundance_table(                # planned
     name = "all_samples",
-    srcs = [":sample1_taxa", ":sample2_taxa"],
+    srcs = [":sample1_taxa", ":sample2_taxa"],   # ClassificationInfo
 )
 ```
 
@@ -183,6 +237,19 @@ the sample name and platform without you repeating them. Because the
 reference database is a pinned external dependency, swapping to a new
 SILVA release changes exactly one line, and Bazel re-runs classification
 for every sample while leaving QC and trimming untouched.
+
+For the common case, the planned `microbiome_16s_pipeline` macro expands
+to all of the above:
+
+```python
+load("@rules_bio//bio:defs.bzl", "microbiome_16s_pipeline")
+
+microbiome_16s_pipeline(        # planned
+    name = "study",
+    samples = glob(["reads/*.fastq"]),
+    db = "@silva//:138",
+)
+```
 
 ## Usage
 
