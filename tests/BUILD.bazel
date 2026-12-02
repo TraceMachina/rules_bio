@@ -1,4 +1,4 @@
-load("//bio:defs.bzl", "fastq_qc")
+load("//bio:defs.bzl", "fastq_qc", "golden_output_test")
 
 fastq_qc(
     name = "tiny",
@@ -7,9 +7,8 @@ fastq_qc(
     platform = "nanopore",
 )
 
-sh_test(
+golden_output_test(
     name = "tiny_qc_test",
-    srcs = ["diff_test.sh"],
-    args = ["$(location :tiny)", "$(location expected_qc.txt)"],
-    data = [":tiny", "expected_qc.txt"],
+    actual = ":tiny",
+    expected = "expected_qc.txt",
 )
