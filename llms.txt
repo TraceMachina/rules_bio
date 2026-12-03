@@ -7,7 +7,7 @@ rules_bio models each pipeline step as a Bazel action with declared inputs and o
 Key facts for working with this repository:
 
 - Public API is loaded from `@rules_bio//bio:defs.bzl`. Everything under `bio/private/` is implementation detail.
-- Uses Bzlmod (`MODULE.bazel`), Bazel 7.4.1, and depends on `rules_python` 1.0.0.
+- Uses Bzlmod (`MODULE.bazel`), Bazel 9.3.3, and depends on `rules_python` 1.7.0.
 - Rules pass data through providers. `FastqInfo` carries a FASTQ `File` plus `sample` and `platform` (`"illumina"` or `"nanopore"`).
 - Run the tests with `bazel test //tests/...`.
 
