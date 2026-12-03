@@ -308,6 +308,41 @@ microbiome_16s_pipeline(        # planned
 )
 ```
 
+## Toolchains
+
+Analysis rules never call tools from `PATH`. They resolve them through
+Bazel toolchains, so every machine runs the same pinned binary.
+
+| Tool | Version | How it is provided | Used by |
+|---|---|---|---|
+| minimap2 | 2.31 | Built from the pinned source release on every platform | `classify_16s` |
+| seqkit | 2.14.0 | Prebuilt binary for macOS and Linux on arm64 and x86_64, each pinned by SHA-256 | `trim_reads` |
+| Python | from `rules_python` | Hermetic interpreter | `fastq_qc` |
+
+minimap2 only publishes a prebuilt binary for x86_64 Linux, so it is
+compiled from source. On arm64 it uses the upstream NEON code path, and on
+x86_64 it uses the portable SSE2 code path.
+
+Rules request a tool by toolchain type:
+
+```python
+def _impl(ctx):
+    minimap2 = ctx.toolchains["@rules_bio//bio/toolchains:minimap2_toolchain_type"]
+    ctx.actions.run(
+        executable = minimap2.executable,
+        tools = [minimap2.files_to_run],
+        ...
+    )
+
+my_rule = rule(
+    implementation = _impl,
+    toolchains = ["@rules_bio//bio/toolchains:minimap2_toolchain_type"],
+)
+```
+
+To upgrade a tool, change its version and hash in `MODULE.bazel` and
+update `tests/expected_tool_versions.txt`. A wrong hash fails the fetch.
+
 ## Usage
 
 In MODULE.bazel:

@@ -10,6 +10,7 @@ Key facts for working with this repository:
 - Uses Bzlmod (`MODULE.bazel`), Bazel 9.3.3, and depends on `rules_python` 1.7.0.
 - Rules pass data through providers. `FastqInfo` carries a FASTQ `File` plus `sample` and `platform` (`"illumina"` or `"nanopore"`).
 - Run the tests with `bazel test //tests/...`.
+- Tools come from toolchains, never `PATH`: `//bio/toolchains:minimap2_toolchain_type` (minimap2 2.31, built from source) and `//bio/toolchains:seqkit_toolchain_type` (seqkit 2.14.0, prebuilt per platform). The toolchain exposes `executable` and `files_to_run`.
 
 ## Implemented
 
@@ -17,6 +18,7 @@ Key facts for working with this repository:
 - [FastqInfo](https://github.com/modernmedici/rules_bio/blob/main/bio/private/providers.bzl): Provider with fields `reads` (File), `sample` (string), `platform` (string).
 - [golden_output_test](https://github.com/modernmedici/rules_bio/blob/main/bio/private/golden_test.bzl): Test rule that diffs the single output file of `actual` against the checked-in `expected` file and prints a unified diff on mismatch. Fails at analysis time if `actual` produces more or fewer than one file.
 - [fastq_stats.py](https://github.com/modernmedici/rules_bio/blob/main/bio/private/fastq_stats.py): Python tool that `fastq_qc` runs to compute the QC metrics.
+- [bio/toolchains](https://github.com/modernmedici/rules_bio/blob/main/bio/toolchains/BUILD.bazel): Toolchain types and registrations for minimap2 and seqkit; pinned downloads are declared in `MODULE.bazel`.
 
 ## Examples
 

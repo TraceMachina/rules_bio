@@ -1,0 +1,72 @@
+# BUILD file overlaid on the minimap2 source release. Mirrors the upstream
+# Makefile: NEON via sse2neon on aarch64, portable SSE2 code on x86_64.
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+
+COMMON_SRCS = [
+    "align.c",
+    "bseq.c",
+    "esterr.c",
+    "format.c",
+    "hit.c",
+    "index.c",
+    "jump.c",
+    "kalloc.c",
+    "ksw2_extd2_sse.c",
+    "ksw2_exts2_sse.c",
+    "ksw2_extz2_sse.c",
+    "ksw2_ll_sse.c",
+    "kthread.c",
+    "lchain.c",
+    "map.c",
+    "misc.c",
+    "options.c",
+    "pe.c",
+    "seed.c",
+    "sketch.c",
+    "sdust.c",
+    "splitidx.c",
+]
+
+cc_library(
+    name = "sse2neon",
+    hdrs = ["sse2neon/emmintrin.h"],
+    includes = ["sse2neon"],
+)
+
+cc_library(
+    name = "libminimap2",
+    srcs = COMMON_SRCS,
+    hdrs = glob(["*.h"]),
+    copts = [
+        "-O2",
+        "-w",
+    ] + select({
+        "@platforms//cpu:aarch64": ["-D_FILE_OFFSET_BITS=64", "-fsigned-char"],
+        "//conditions:default": ["-msse2"],
+    }),
+    local_defines = [
+        "HAVE_KALLOC",
+        "KSW_SSE2_ONLY",
+    ] + select({
+        "@platforms//cpu:aarch64": ["__SSE2__"],
+        "//conditions:default": [],
+    }),
+    linkopts = select({
+        # libm is part of libSystem on macOS and already linked.
+        "@platforms//os:macos": ["-lpthread"],
+        "//conditions:default": ["-lm", "-lpthread"],
+    }),
+    deps = ["@zlib"] + select({
+        "@platforms//cpu:aarch64": [":sse2neon"],
+        "//conditions:default": [],
+    }),
+)
+
+cc_binary(
+    name = "minimap2",
+    srcs = ["main.c"],
+    copts = ["-O2", "-w"],
+    local_defines = ["HAVE_KALLOC"],
+    visibility = ["//visibility:public"],
+    deps = [":libminimap2"],
+)
