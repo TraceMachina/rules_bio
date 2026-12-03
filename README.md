@@ -140,11 +140,12 @@ flowchart TB
 | `fastq_qc` | Read count, bases, mean quality, GC% for a FASTQ | merged ([#1](https://github.com/modernmedici/rules_bio/pull/1)) |
 | `FastqInfo` | Provider carrying reads, sample and platform | merged ([#2](https://github.com/modernmedici/rules_bio/pull/2)) |
 | `golden_output_test` | Compares an output file to an expected file | merged ([#6](https://github.com/modernmedici/rules_bio/pull/6)) |
+| `TaxonomyDbInfo` | Provider carrying a pinned 16S reference database | in review |
+| `taxonomy_db` | Wraps a reference FASTA and taxonomy table into `TaxonomyDbInfo` | in review |
 | `trim_reads` | Adapter and quality trimming | planned |
 | `classify_16s` | Taxonomic classification of 16S reads | planned |
 | `abundance_table` | Per-sample taxon abundance table | planned |
 | `ClassificationInfo` | Provider carrying per-read taxonomic assignments | planned |
-| `TaxonomyDbInfo` | Provider carrying a pinned 16S reference database | planned |
 | `microbiome_16s_pipeline` | Macro wiring QC, trimming, classification and abundance for many samples | planned |
 
 ### `fastq_qc`
@@ -210,6 +211,39 @@ my_rule = rule(
     implementation = _my_rule_impl,
     attrs = {"src": attr.label(providers = [FastqInfo])},
 )
+```
+
+### `TaxonomyDbInfo` and `taxonomy_db`
+
+`TaxonomyDbInfo` describes a 16S reference database. `classify_16s` will
+accept any target that provides it, so swapping databases is a one-line
+change.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `sequences` | `File` | Reference 16S sequences in FASTA format |
+| `taxonomy` | `File` | TSV mapping each sequence ID to a semicolon-separated lineage |
+| `name` | `string` | Database name, e.g. `"silva"` |
+| `version` | `string` | Release, e.g. `"138.1"` |
+| `index` | `File` or `None` | Optional prebuilt minimap2 index (`.mmi`) |
+
+`taxonomy_db` builds one from files you already have:
+
+```python
+load("@rules_bio//bio:defs.bzl", "taxonomy_db")
+
+taxonomy_db(
+    name = "silva",
+    sequences = "silva_138.1_16S.fasta",
+    taxonomy = "silva_138.1_taxonomy.tsv",
+    version = "138.1",          # required, so results record which release was used
+)
+```
+
+The taxonomy file has one line per reference sequence:
+
+```
+ecoli_1	Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia;Escherichia coli
 ```
 
 ### `golden_output_test`

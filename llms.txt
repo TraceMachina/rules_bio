@@ -15,6 +15,8 @@ Key facts for working with this repository:
 
 - [fastq_qc](https://github.com/modernmedici/rules_bio/blob/main/bio/private/fastq_qc.bzl): Runs QC on one FASTQ file. Writes `<name>_qc.txt` with tab-separated `reads`, `bases`, `mean_quality` (Phred+33) and `gc_percent`. Attributes: `fastq` (required, .fastq or .fq), `sample` (defaults to target name), `platform` (`illumina` default, or `nanopore`). Returns `DefaultInfo` and `FastqInfo`.
 - [FastqInfo](https://github.com/modernmedici/rules_bio/blob/main/bio/private/providers.bzl): Provider with fields `reads` (File), `sample` (string), `platform` (string).
+- [TaxonomyDbInfo](https://github.com/modernmedici/rules_bio/blob/main/bio/private/providers.bzl): Provider for a 16S reference database with fields `sequences` (FASTA File), `taxonomy` (TSV File of sequence ID to lineage), `name`, `version`, and optional `index` (minimap2 .mmi File).
+- [taxonomy_db](https://github.com/modernmedici/rules_bio/blob/main/bio/private/taxonomy_db.bzl): Wraps a reference FASTA and taxonomy TSV into `TaxonomyDbInfo`. Attributes: `sequences`, `taxonomy`, `version` (required), `db_name` (defaults to target name), `index` (optional).
 - [golden_output_test](https://github.com/modernmedici/rules_bio/blob/main/bio/private/golden_test.bzl): Test rule that diffs the single output file of `actual` against the checked-in `expected` file and prints a unified diff on mismatch. Fails at analysis time if `actual` produces more or fewer than one file.
 - [fastq_stats.py](https://github.com/modernmedici/rules_bio/blob/main/bio/private/fastq_stats.py): Python tool that `fastq_qc` runs to compute the QC metrics.
 
@@ -31,6 +33,6 @@ Key facts for working with this repository:
 ## Optional
 
 - Planned rules, not yet implemented: `trim_reads` (primer and quality trimming), `classify_16s` (assign taxa to reads against a pinned 16S reference database), `abundance_table` (samples by species count matrix).
-- Planned providers: `ClassificationInfo` (per-read taxa) and `TaxonomyDbInfo` (reference database).
+- Planned provider: `ClassificationInfo` (per-read taxa).
 - Planned macro: `microbiome_16s_pipeline(name, samples, db)` wiring the full pipeline.
 - [LICENSE](https://github.com/modernmedici/rules_bio/blob/main/LICENSE): Apache 2.0.
