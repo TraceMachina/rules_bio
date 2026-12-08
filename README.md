@@ -140,10 +140,10 @@ flowchart TB
 | `fastq_qc` | Read count, bases, mean quality, GC% for a FASTQ | merged ([#1](https://github.com/modernmedici/rules_bio/pull/1)) |
 | `FastqInfo` | Provider carrying reads, sample and platform | merged ([#2](https://github.com/modernmedici/rules_bio/pull/2)) |
 | `golden_output_test` | Compares an output file to an expected file | merged ([#6](https://github.com/modernmedici/rules_bio/pull/6)) |
+| `ClassificationInfo` | Provider carrying per-read taxonomic assignments | in review |
 | `trim_reads` | Adapter and quality trimming | planned |
 | `classify_16s` | Taxonomic classification of 16S reads | planned |
 | `abundance_table` | Per-sample taxon abundance table | planned |
-| `ClassificationInfo` | Provider carrying per-read taxonomic assignments | planned |
 | `TaxonomyDbInfo` | Provider carrying a pinned 16S reference database | planned |
 | `microbiome_16s_pipeline` | Macro wiring QC, trimming, classification and abundance for many samples | planned |
 
@@ -211,6 +211,37 @@ my_rule = rule(
     attrs = {"src": attr.label(providers = [FastqInfo])},
 )
 ```
+
+### `ClassificationInfo`
+
+A provider carrying the taxonomic assignment of every read in one sample.
+`classify_16s` will emit it and `abundance_table` will consume it.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `assignments` | `File` | TSV of per-read assignments, format below |
+| `sample` | `string` | Sample name, carried forward from `FastqInfo` |
+| `database` | `string` | Name and version of the reference used, e.g. `"silva 138.1"` |
+
+Recording the database lets `abundance_table` refuse to merge samples
+that were classified against different references.
+
+The assignments file has a header row, then one row per input read.
+Unclassified reads are included so totals match the input read count.
+
+```
+read_id	taxon	rank	confidence
+read1	Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia;Escherichia coli	species	0.99
+read2	Bacteria;Bacillota;Bacilli;Bacillales;Bacillaceae;Bacillus	genus	0.94
+read3	unclassified	unclassified	0
+```
+
+| Column | Meaning |
+|---|---|
+| `read_id` | FASTQ read name, without the leading `@` and anything after the first whitespace |
+| `taxon` | Semicolon-separated lineage, truncated at `rank`, or `unclassified` |
+| `rank` | Deepest rank assigned: `domain`, `phylum`, `class`, `order`, `family`, `genus`, `species`, or `unclassified` |
+| `confidence` | 0 to 1. Meaning depends on the classifier, e.g. alignment identity for minimap2. `0` for unclassified reads |
 
 ### `golden_output_test`
 
@@ -342,7 +373,9 @@ bazel test //tests/...
 ```
 
 The `tests/` directory runs `fastq_qc` on a tiny two-read FASTQ and checks
-the report against a golden file with `golden_output_test`.
+the report against a golden file with `golden_output_test`. It also checks
+that `ClassificationInfo` carries its fields through, using a mock
+assignments table.
 
 ## License
 
