@@ -5,3 +5,9 @@ py_binary(
     srcs = ["fastq_stats.py"],
     visibility = ["//visibility:public"],
 )
+
+py_binary(
+    name = "silva_to_taxonomy_db",
+    srcs = ["silva_to_taxonomy_db.py"],
+    visibility = ["//visibility:public"],
+)

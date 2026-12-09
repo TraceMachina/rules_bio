@@ -142,6 +142,8 @@ flowchart TB
 | `golden_output_test` | Compares an output file to an expected file | merged ([#6](https://github.com/modernmedici/rules_bio/pull/6)) |
 | `TaxonomyDbInfo` | Provider carrying a pinned 16S reference database | in review |
 | `taxonomy_db` | Wraps a reference FASTA and taxonomy table into `TaxonomyDbInfo` | in review |
+| `silva_db` | Repository rule that fetches a SILVA release, pinned by hash, as `TaxonomyDbInfo` | in review |
+| `silva_taxonomy_db` | Turns a SILVA FASTA export into `TaxonomyDbInfo` | in review |
 | `trim_reads` | Adapter and quality trimming | planned |
 | `classify_16s` | Taxonomic classification of 16S reads | planned |
 | `abundance_table` | Per-sample taxon abundance table | planned |
@@ -244,6 +246,61 @@ The taxonomy file has one line per reference sequence:
 
 ```
 ecoli_1	Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia;Escherichia coli
+```
+
+### `silva_db`: pinned SILVA releases
+
+[SILVA](https://www.arb-silva.de/) is the most widely used 16S reference
+database. `silva_db` is a repository rule that downloads one release of
+the SSU NR99 export and checks it against a pinned SHA-256, so the
+reference cannot change underneath you. The repository has one target,
+named after the version, that provides `TaxonomyDbInfo`.
+
+In MODULE.bazel:
+
+```python
+silva_db = use_repo_rule("@rules_bio//bio:silva.bzl", "silva_db")
+
+silva_db(
+    name = "silva",
+    version = "138.2",
+    sha256 = "c779f51f1c605377f23d240005cbdd96068a77fdf85117f15d9f598b138a2072",
+)
+```
+
+Then pass `@silva//:138.2` anywhere a `TaxonomyDbInfo` is expected.
+
+SILVA's FASTA puts each sequence's lineage in its header and stores RNA
+bases (`U`). A build action, `silva_taxonomy_db`, splits the download
+into an ID-only, DNA FASTA (`sequences.fasta.gz`) and a `taxonomy.tsv`,
+the layout `TaxonomyDbInfo` expects. It is an ordinary cached action, so
+it runs once per release.
+
+#### Pinning a different release
+
+1. Pick a release from the
+   [SILVA archive](https://www.arb-silva.de/download/archive/). The
+   default URL is
+   `https://www.arb-silva.de/fileadmin/silva_databases/release_<X_Y>/Exports/SILVA_<X.Y>_SSURef_NR99_tax_silva.fasta.gz`.
+2. Download it once and compare it with the `.md5` file published next to
+   it.
+3. Record the hash from `shasum -a 256` as `sha256` and set `version`.
+
+If a release uses a different file name, or you want the full SSURef
+export instead of NR99, pass `urls` explicitly. A wrong or stale hash
+fails the fetch, so a silently re-published file is caught.
+
+`silva_taxonomy_db` can also be used directly on a SILVA export you
+already have:
+
+```python
+load("@rules_bio//bio:defs.bzl", "silva_taxonomy_db")
+
+silva_taxonomy_db(
+    name = "silva",
+    fasta = "SILVA_138.2_SSURef_NR99_tax_silva.fasta.gz",
+    version = "138.2",
+)
 ```
 
 ### `golden_output_test`
@@ -376,7 +433,18 @@ bazel test //tests/...
 ```
 
 The `tests/` directory runs `fastq_qc` on a tiny two-read FASTQ and checks
-the report against a golden file with `golden_output_test`.
+the report against a golden file with `golden_output_test`. It also
+checks `taxonomy_db` and `silva_taxonomy_db` against small mock
+databases. None of these tests need the network.
+
+`examples/silva` fetches the real SILVA 138.2 database (about 200 MB) and
+checks the resulting provider and a per-domain sequence count. Its
+targets are tagged `manual`, which `//examples/...` patterns skip, so name
+them explicitly:
+
+```
+bazel test //examples/silva:silva_provider_test //examples/silva:silva_summary_test
+```
 
 ## License
 

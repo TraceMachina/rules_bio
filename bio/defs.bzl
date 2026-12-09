@@ -1,10 +1,12 @@
 load("//bio/private:fastq_qc.bzl", _fastq_qc = "fastq_qc")
 load("//bio/private:golden_test.bzl", _golden_output_test = "golden_output_test")
 load("//bio/private:providers.bzl", _FastqInfo = "FastqInfo", _TaxonomyDbInfo = "TaxonomyDbInfo")
+load("//bio/private:silva.bzl", _silva_taxonomy_db = "silva_taxonomy_db")
 load("//bio/private:taxonomy_db.bzl", _taxonomy_db = "taxonomy_db")
 
 fastq_qc = _fastq_qc
 golden_output_test = _golden_output_test
+silva_taxonomy_db = _silva_taxonomy_db
 taxonomy_db = _taxonomy_db
 FastqInfo = _FastqInfo
 TaxonomyDbInfo = _TaxonomyDbInfo

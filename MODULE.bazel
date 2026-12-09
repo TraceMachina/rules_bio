@@ -1,3 +1,14 @@
 module(name = "rules_bio", version = "0.0.1")
 
 bazel_dep(name = "rules_python", version = "1.7.0")
+
+# Real-data example for //examples/silva. Dev-only, and only fetched when an
+# example target is built, so //tests/... stays offline.
+silva_db = use_repo_rule("//bio:silva.bzl", "silva_db")
+
+silva_db(
+    name = "silva",
+    dev_dependency = True,
+    sha256 = "c779f51f1c605377f23d240005cbdd96068a77fdf85117f15d9f598b138a2072",
+    version = "138.2",
+)
