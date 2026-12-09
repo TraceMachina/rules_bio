@@ -13,15 +13,19 @@ Key facts for working with this repository:
 
 ## Implemented
 
-- [fastq_qc](https://github.com/modernmedici/rules_bio/blob/main/bio/private/fastq_qc.bzl): Runs QC on one FASTQ file. Writes `<name>_qc.txt` with tab-separated `reads`, `bases`, `mean_quality` (Phred+33) and `gc_percent`. Attributes: `fastq` (required, .fastq or .fq), `sample` (defaults to target name), `platform` (`illumina` default, or `nanopore`). Returns `DefaultInfo` and `FastqInfo`.
+- [fastq_qc](https://github.com/modernmedici/rules_bio/blob/main/bio/private/fastq_qc.bzl): Runs QC on one FASTQ file. Writes `<name>_qc.txt` with tab-separated `reads`, `bases`, `mean_quality` (Phred+33) and `gc_percent`. Attributes: `fastq` (required, .fastq, .fq, .fastq.gz or .fq.gz), `sample` (defaults to target name), `platform` (`illumina` default, or `nanopore`). Returns `DefaultInfo` and `FastqInfo`.
 - [FastqInfo](https://github.com/modernmedici/rules_bio/blob/main/bio/private/providers.bzl): Provider with fields `reads` (File), `sample` (string), `platform` (string).
 - [golden_output_test](https://github.com/modernmedici/rules_bio/blob/main/bio/private/golden_test.bzl): Test rule that diffs the single output file of `actual` against the checked-in `expected` file and prints a unified diff on mismatch. Fails at analysis time if `actual` produces more or fewer than one file.
+- [fastq_reads](https://github.com/modernmedici/rules_bio/blob/main/bio/private/fastq_reads.bzl): Wraps a FASTQ file into `FastqInfo` with no action. Attributes: `fastq`, `sample` (defaults to target name), `platform`.
+- [sra_fastq](https://github.com/modernmedici/rules_bio/blob/main/bio/private/sra.bzl): Repository rule, loaded from `@rules_bio//bio:sra.bzl` with `use_repo_rule`. Downloads one SRA run's FASTQ from `urls`, checked against `sha256`. Attributes: `accession`, `urls`, `sha256`, `platform` (all required), `sample` (defaults to accession), `gzipped` (default True). The repository exposes `:reads`, which provides `FastqInfo`.
 - [fastq_stats.py](https://github.com/modernmedici/rules_bio/blob/main/bio/private/fastq_stats.py): Python tool that `fastq_qc` runs to compute the QC metrics.
 
 ## Examples
 
 - [tests/BUILD.bazel](https://github.com/modernmedici/rules_bio/blob/main/tests/BUILD.bazel): Runs `fastq_qc` on a two-read FASTQ and checks the report with `golden_output_test`.
 - [tests/tiny.fastq](https://github.com/modernmedici/rules_bio/blob/main/tests/tiny.fastq) and [tests/expected_qc.txt](https://github.com/modernmedici/rules_bio/blob/main/tests/expected_qc.txt): Test input and golden output.
+
+- [examples/sra/BUILD.bazel](https://github.com/modernmedici/rules_bio/blob/main/examples/sra/BUILD.bazel): Runs `fastq_qc` on real SRA run SRR37290071 fetched with `sra_fastq`. Targets are `manual` because they need the network.
 
 ## Docs
 
