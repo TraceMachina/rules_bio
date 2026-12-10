@@ -5,3 +5,10 @@ py_binary(
     srcs = ["fastq_stats.py"],
     visibility = ["//visibility:public"],
 )
+
+py_binary(
+    name = "trim_reads_tool",
+    srcs = ["trim_reads.py"],
+    main = "trim_reads.py",
+    visibility = ["//visibility:public"],
+)
