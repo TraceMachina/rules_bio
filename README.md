@@ -141,10 +141,11 @@ flowchart TB
 | `FastqInfo` | Provider carrying reads, sample and platform | merged ([#2](https://github.com/modernmedici/rules_bio/pull/2)) |
 | `golden_output_test` | Compares an output file to an expected file | merged ([#6](https://github.com/modernmedici/rules_bio/pull/6)) |
 | `ClassificationInfo` | Provider carrying per-read taxonomic assignments | in review |
+| `TaxonomyDbInfo` | Provider carrying a pinned 16S reference database | in review |
+| `taxonomy_db` | Wraps a reference FASTA and taxonomy table into `TaxonomyDbInfo` | in review |
 | `trim_reads` | Primer, quality and length trimming | in review |
 | `classify_16s` | Taxonomic classification of 16S reads | planned |
 | `abundance_table` | Per-sample taxon abundance table | planned |
-| `TaxonomyDbInfo` | Provider carrying a pinned 16S reference database | planned |
 | `microbiome_16s_pipeline` | Macro wiring QC, trimming, classification and abundance for many samples | planned |
 
 ### `fastq_qc`
@@ -249,6 +250,39 @@ read3	unclassified	unclassified	0
 | `taxon` | Semicolon-separated lineage, truncated at `rank`, or `unclassified` |
 | `rank` | Deepest rank assigned: `domain`, `phylum`, `class`, `order`, `family`, `genus`, `species`, or `unclassified` |
 | `confidence` | 0 to 1. Meaning depends on the classifier, e.g. alignment identity for minimap2. `0` for unclassified reads |
+
+### `TaxonomyDbInfo` and `taxonomy_db`
+
+`TaxonomyDbInfo` describes a 16S reference database. `classify_16s` will
+accept any target that provides it, so swapping databases is a one-line
+change.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `sequences` | `File` | Reference 16S sequences in FASTA format |
+| `taxonomy` | `File` | TSV mapping each sequence ID to a semicolon-separated lineage |
+| `name` | `string` | Database name, e.g. `"silva"` |
+| `version` | `string` | Release, e.g. `"138.1"` |
+| `index` | `File` or `None` | Optional prebuilt minimap2 index (`.mmi`) |
+
+`taxonomy_db` builds one from files you already have:
+
+```python
+load("@rules_bio//bio:defs.bzl", "taxonomy_db")
+
+taxonomy_db(
+    name = "silva",
+    sequences = "silva_138.1_16S.fasta",
+    taxonomy = "silva_138.1_taxonomy.tsv",
+    version = "138.1",          # required, so results record which release was used
+)
+```
+
+The taxonomy file has one line per reference sequence:
+
+```
+ecoli_1	Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia;Escherichia coli
+```
 
 ### `trim_reads`
 

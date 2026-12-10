@@ -7,6 +7,17 @@ FastqInfo = provider(
     },
 )
 
+TaxonomyDbInfo = provider(
+    doc = "A pinned 16S reference database used to assign taxa to reads.",
+    fields = {
+        "sequences": "File: reference 16S sequences in FASTA format",
+        "taxonomy": "File: TSV mapping each sequence ID to a taxonomic lineage",
+        "name": "string: database name, e.g. 'silva'",
+        "version": "string: database release, e.g. '138.1'",
+        "index": "File or None: optional prebuilt minimap2 index (.mmi)",
+    },
+)
+
 ClassificationInfo = provider(
     doc = """Per-read taxonomic assignments for one sample.
 
