@@ -1,0 +1,4 @@
+read_id	taxon	rank	confidence
+read1	Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia;Escherichia coli	species	0.99
+read2	Bacteria;Bacillota;Bacilli;Bacillales;Bacillaceae;Bacillus	genus	0.94
+read3	unclassified	unclassified	0
