@@ -144,7 +144,7 @@ flowchart TB
 | `taxonomy_db` | Wraps a reference FASTA and taxonomy table into `TaxonomyDbInfo` | in review |
 | `silva_db` | Repository rule that fetches a SILVA release, pinned by hash, as `TaxonomyDbInfo` | in review |
 | `silva_taxonomy_db` | Turns a SILVA FASTA export into `TaxonomyDbInfo` | in review |
-| `trim_reads` | Adapter and quality trimming | planned |
+| `trim_reads` | Primer, quality and length trimming | in review |
 | `classify_16s` | Taxonomic classification of 16S reads | planned |
 | `abundance_table` | Per-sample taxon abundance table | planned |
 | `ClassificationInfo` | Provider carrying per-read taxonomic assignments | planned |
@@ -303,6 +303,71 @@ silva_taxonomy_db(
 )
 ```
 
+### `trim_reads`
+
+Removes PCR primers and low-quality bases from one sample's reads.
+Primer bases are synthetic and mismatch every reference, and
+low-quality tails cause false species calls, so this runs before
+classification.
+
+```python
+load("@rules_bio//bio:defs.bzl", "trim_reads")
+
+trim_reads(
+    name = "sample1_trimmed",
+    src = ":sample1_qc",                       # anything providing FastqInfo
+    forward_primer = "CCTACGGGNGGCWGCAG",      # 341F (V3-V4)
+    reverse_primer = "GACTACHVGGGTATCTAATCC",  # 805R, as ordered
+)
+```
+
+Each read goes through three steps:
+
+1. **Primers.** The forward primer is searched near the 5' end, and the
+   reverse complement of the reverse primer near the 3' end. Matching
+   uses edit distance, so mismatches, insertions and deletions all
+   count, and IUPAC degenerate bases (`N`, `W`, `H`, ...) are honoured.
+   If the read is on the other strand it is reverse-complemented, so all
+   output reads share one orientation. The primers and anything outside
+   them, such as adapters and barcodes, are removed.
+2. **Quality.** Low-quality bases are trimmed from both ends with the
+   running-sum algorithm used by BWA and cutadapt.
+3. **Length.** Reads outside `min_length` to `max_length` are dropped.
+
+The output `<name>.fastq` provides a new `FastqInfo` with the same
+`sample` and `platform`, so it chains into `fastq_qc` or `classify_16s`.
+A report of read counts is in the `report` output group. This one is
+from the Nanopore 16S run SRR37290071, trimmed with 27F/1492R and
+`require_both_primers = False`:
+
+```
+$ bazel build //:sample1_trimmed --output_groups=report
+$ cat bazel-bin/sample1_trimmed_trim_report.txt
+reads_in              649
+no_primer             60
+reverse_complemented  151
+too_short             140
+too_long              26
+reads_out             423
+```
+
+Integer attributes default to values suited to the input's platform.
+Set any of them to override:
+
+| Attribute | illumina | nanopore | Meaning |
+|---|---|---|---|
+| `max_primer_errors` | 2 | 4 | Edits allowed per primer match |
+| `primer_search_window` | 10 | 150 | Extra bases searched beyond the primer length, for spacers, adapters and barcodes |
+| `min_quality` | 20 | 10 | Phred cutoff for end trimming. 0 disables |
+| `min_length` | 100 | 1000 | Shorter reads are dropped |
+| `max_length` | 0 (none) | 2000 | Longer reads are dropped |
+
+By default a read must contain every primer you supply. Set
+`require_both_primers = False` to keep reads where only one is found.
+That suits Nanopore runs with many partial reads, and Illumina reads
+shorter than the amplicon. Leaving out both primers skips primer
+trimming entirely.
+
 ### `golden_output_test`
 
 A test rule that diffs a target's single output file against a checked-in
@@ -363,9 +428,11 @@ fastq_qc(
     platform = "illumina",
 )
 
-trim_reads(                     # planned
+trim_reads(
     name = "sample1_trimmed",
     src = ":sample1_qc",        # consumes FastqInfo, inherits sample + platform
+    forward_primer = "CCTACGGGNGGCWGCAG",
+    reverse_primer = "GACTACHVGGGTATCTAATCC",
 )
 
 classify_16s(                   # planned
@@ -435,7 +502,11 @@ bazel test //tests/...
 The `tests/` directory runs `fastq_qc` on a tiny two-read FASTQ and checks
 the report against a golden file with `golden_output_test`. It also
 checks `taxonomy_db` and `silva_taxonomy_db` against small mock
-databases. None of these tests need the network.
+databases, and runs `trim_reads` on mock V3-V4 amplicons
+(`tests/amplicons.fastq`) covering reverse-strand reads, primer errors,
+missing primers, low-quality tails and length filtering. The expected
+trimming outputs were built from the known inserts, not from the
+trimmer's own output. None of these tests need the network.
 
 `examples/silva` fetches the real SILVA 138.2 database (about 200 MB) and
 checks the resulting provider and a per-domain sequence count. Its
