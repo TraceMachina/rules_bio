@@ -221,10 +221,17 @@ A provider carrying the taxonomic assignment of every read in one sample.
 |---|---|---|
 | `assignments` | `File` | TSV of per-read assignments, format below |
 | `sample` | `string` | Sample name, carried forward from `FastqInfo` |
-| `database` | `string` | Name and version of the reference used, e.g. `"silva 138.1"` |
+| `database` | `string` | The reference used, as `"<name> <version>"`, e.g. `"silva 138.2"` |
 
 Recording the database lets `abundance_table` refuse to merge samples
 that were classified against different references.
+
+`database` is always the `name` and `version` fields of the
+`TaxonomyDbInfo` used, joined by a single space, with no other
+formatting. A database declared with `name = "silva"` and
+`version = "138.2"` becomes `"silva 138.2"`. Any rule that emits
+`ClassificationInfo` must build the string this way, so that comparing
+two samples is a plain string equality check.
 
 The assignments file has a header row, then one row per input read.
 Unclassified reads are included so totals match the input read count.

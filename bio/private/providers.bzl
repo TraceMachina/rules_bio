@@ -25,10 +25,16 @@ row per input read, unclassified reads included:
 - `confidence`: a number from 0 to 1. Its meaning depends on the
   classifier, e.g. alignment identity for minimap2. `0` for unclassified
   reads.
+
+`database` identifies the reference as `"<name> <version>"`, taken from
+the `TaxonomyDbInfo` used: its `name` and `version` fields joined by a
+single space, with no other formatting, e.g. `"silva 138.2"`. Rules that
+emit ClassificationInfo must build it this way, so `abundance_table` can
+compare samples with a plain string equality check.
 """,
     fields = {
         "assignments": "File: TSV of read_id, taxon, rank, confidence",
         "sample": "string: sample name, carried forward from FastqInfo",
-        "database": "string: name and version of the reference used, e.g. 'silva 138.1'",
+        "database": "string: '<name> <version>' of the TaxonomyDbInfo used, joined by one space, e.g. 'silva 138.2'",
     },
 )
