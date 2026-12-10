@@ -15,6 +15,7 @@ Key facts for working with this repository:
 
 - [fastq_qc](https://github.com/modernmedici/rules_bio/blob/main/bio/private/fastq_qc.bzl): Runs QC on one FASTQ file. Writes `<name>_qc.txt` with tab-separated `reads`, `bases`, `mean_quality` (Phred+33) and `gc_percent`. Attributes: `fastq` (required, .fastq or .fq), `sample` (defaults to target name), `platform` (`illumina` default, or `nanopore`). Returns `DefaultInfo` and `FastqInfo`.
 - [FastqInfo](https://github.com/modernmedici/rules_bio/blob/main/bio/private/providers.bzl): Provider with fields `reads` (File), `sample` (string), `platform` (string).
+- [ClassificationInfo](https://github.com/modernmedici/rules_bio/blob/main/bio/private/providers.bzl): Provider with fields `assignments` (File), `sample` (string), `database` (string, exactly `"<name> <version>"` from the `TaxonomyDbInfo` used, joined by one space, e.g. `"silva 138.2"`). `assignments` is a TSV with header `read_id\ttaxon\trank\tconfidence` and one row per input read; unclassified reads have taxon and rank `unclassified` and confidence `0`.
 - [TaxonomyDbInfo](https://github.com/modernmedici/rules_bio/blob/main/bio/private/providers.bzl): Provider for a 16S reference database with fields `sequences` (FASTA File), `taxonomy` (TSV File of sequence ID to lineage), `name`, `version`, and optional `index` (minimap2 .mmi File).
 - [taxonomy_db](https://github.com/modernmedici/rules_bio/blob/main/bio/private/taxonomy_db.bzl): Wraps a reference FASTA and taxonomy TSV into `TaxonomyDbInfo`. Attributes: `sequences`, `taxonomy`, `version` (required), `db_name` (defaults to target name), `index` (optional).
 - [silva_db](https://github.com/modernmedici/rules_bio/blob/main/bio/private/silva.bzl): Repository rule, loaded from `@rules_bio//bio:silva.bzl` with `use_repo_rule`. Downloads a SILVA SSU NR99 release checked against `sha256`. Attributes: `version` and `sha256` (required), `urls` (defaults to the SILVA NR99 export URL for `version`). The repository exposes a target named after the version, e.g. `@silva//:138.2`, that provides `TaxonomyDbInfo`.
@@ -38,6 +39,5 @@ Key facts for working with this repository:
 ## Optional
 
 - Planned rules, not yet implemented: `classify_16s` (assign taxa to reads against a pinned 16S reference database), `abundance_table` (samples by species count matrix).
-- Planned provider: `ClassificationInfo` (per-read taxa).
 - Planned macro: `microbiome_16s_pipeline(name, samples, db)` wiring the full pipeline.
 - [LICENSE](https://github.com/modernmedici/rules_bio/blob/main/LICENSE): Apache 2.0.
