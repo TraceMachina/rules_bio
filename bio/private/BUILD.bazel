@@ -7,6 +7,12 @@ py_binary(
 )
 
 py_binary(
+    name = "silva_to_taxonomy_db",
+    srcs = ["silva_to_taxonomy_db.py"],
+    visibility = ["//visibility:public"],
+)
+
+py_binary(
     name = "trim_reads_tool",
     srcs = ["trim_reads.py"],
     main = "trim_reads.py",

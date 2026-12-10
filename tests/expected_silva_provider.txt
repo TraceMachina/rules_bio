@@ -1,0 +1,5 @@
+name	silva
+version	test-1
+sequences	tests/mock_silva/sequences.fasta.gz
+taxonomy	tests/mock_silva/taxonomy.tsv
+index	None
