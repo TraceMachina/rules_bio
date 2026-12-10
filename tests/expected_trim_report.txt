@@ -1,0 +1,6 @@
+reads_in	7
+no_primer	2
+reverse_complemented	1
+too_short	1
+too_long	0
+reads_out	4

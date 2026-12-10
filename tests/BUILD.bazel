@@ -1,4 +1,4 @@
-load("//bio:defs.bzl", "fastq_qc", "golden_output_test")
+load("//bio:defs.bzl", "fastq_qc", "golden_output_test", "trim_reads")
 load(":classification_info_test.bzl", "classification_dump", "classification_stub")
 
 fastq_qc(
@@ -30,4 +30,111 @@ golden_output_test(
     name = "classification_info_test",
     actual = ":tiny_taxa_dump",
     expected = "expected_classification_info.txt",
+)
+
+# trim_reads on mock V3-V4 amplicons (341F/805R). The reads cover an exact
+# match with a leading spacer, a reverse-strand read, primers with a
+# mismatch and a deletion, a read with no primers, a low-quality tail, an
+# insert that is too short, and a primer with too many errors. The expected
+# files were built from the known inserts, not from trim_reads' output.
+fastq_qc(
+    name = "amplicons",
+    fastq = "amplicons.fastq",
+    platform = "illumina",
+)
+
+trim_reads(
+    name = "amplicons_trimmed",
+    src = ":amplicons",
+    forward_primer = "CCTACGGGNGGCWGCAG",
+    min_length = 30,
+    reverse_primer = "GACTACHVGGGTATCTAATCC",
+)
+
+golden_output_test(
+    name = "trim_reads_test",
+    actual = ":amplicons_trimmed",
+    expected = "expected_trimmed.fastq",
+)
+
+filegroup(
+    name = "amplicons_trim_report",
+    srcs = [":amplicons_trimmed"],
+    output_group = "report",
+)
+
+golden_output_test(
+    name = "trim_reads_report_test",
+    actual = ":amplicons_trim_report",
+    expected = "expected_trim_report.txt",
+)
+
+# Trimmed reads chain into fastq_qc like any other FASTQ.
+fastq_qc(
+    name = "amplicons_trimmed_qc",
+    fastq = ":amplicons_trimmed",
+    platform = "illumina",
+)
+
+golden_output_test(
+    name = "trim_reads_chain_test",
+    actual = ":amplicons_trimmed_qc",
+    expected = "expected_trimmed_qc.txt",
+)
+
+# With platform = "nanopore" and no overrides, the nanopore defaults apply:
+# min_length 1000 drops every one of these short mock reads.
+fastq_qc(
+    name = "amplicons_nanopore",
+    fastq = "amplicons.fastq",
+    platform = "nanopore",
+)
+
+trim_reads(
+    name = "amplicons_nanopore_trimmed",
+    src = ":amplicons_nanopore",
+    forward_primer = "CCTACGGGNGGCWGCAG",
+    reverse_primer = "GACTACHVGGGTATCTAATCC",
+)
+
+filegroup(
+    name = "amplicons_nanopore_trim_report",
+    srcs = [":amplicons_nanopore_trimmed"],
+    output_group = "report",
+)
+
+golden_output_test(
+    name = "trim_reads_nanopore_defaults_test",
+    actual = ":amplicons_nanopore_trim_report",
+    expected = "expected_trim_report_nanopore.txt",
+)
+
+# require_both_primers = False keeps reads where only one primer is found.
+# "too_many_primer_errors" has a bad forward primer but a good reverse one,
+# so it is now kept with only the 3' primer removed.
+trim_reads(
+    name = "amplicons_one_primer",
+    src = ":amplicons",
+    forward_primer = "CCTACGGGNGGCWGCAG",
+    min_length = 30,
+    require_both_primers = False,
+    reverse_primer = "GACTACHVGGGTATCTAATCC",
+)
+
+golden_output_test(
+    name = "trim_reads_one_primer_test",
+    actual = ":amplicons_one_primer",
+    expected = "expected_trimmed_one_primer.fastq",
+)
+
+filegroup(
+    name = "amplicons_one_primer_report",
+    srcs = [":amplicons_one_primer"],
+    output_group = "report",
+)
+
+golden_output_test(
+    name = "trim_reads_one_primer_report_test",
+    actual = ":amplicons_one_primer_report",
+    expected = "expected_trim_report_one_primer.txt",
 )

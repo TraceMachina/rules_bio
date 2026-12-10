@@ -16,6 +16,7 @@ Key facts for working with this repository:
 - [fastq_qc](https://github.com/modernmedici/rules_bio/blob/main/bio/private/fastq_qc.bzl): Runs QC on one FASTQ file. Writes `<name>_qc.txt` with tab-separated `reads`, `bases`, `mean_quality` (Phred+33) and `gc_percent`. Attributes: `fastq` (required, .fastq or .fq), `sample` (defaults to target name), `platform` (`illumina` default, or `nanopore`). Returns `DefaultInfo` and `FastqInfo`.
 - [FastqInfo](https://github.com/modernmedici/rules_bio/blob/main/bio/private/providers.bzl): Provider with fields `reads` (File), `sample` (string), `platform` (string).
 - [ClassificationInfo](https://github.com/modernmedici/rules_bio/blob/main/bio/private/providers.bzl): Provider with fields `assignments` (File), `sample` (string), `database` (string, exactly `"<name> <version>"` from the `TaxonomyDbInfo` used, joined by one space, e.g. `"silva 138.2"`). `assignments` is a TSV with header `read_id\ttaxon\trank\tconfidence` and one row per input read; unclassified reads have taxon and rank `unclassified` and confidence `0`.
+- [trim_reads](https://github.com/modernmedici/rules_bio/blob/main/bio/private/trim_reads.bzl): Removes primers (edit-distance search with IUPAC codes, both strands, output in forward orientation), trims low-quality ends (BWA/cutadapt algorithm) and filters by length. Attributes: `src` (FastqInfo, required), `forward_primer`, `reverse_primer`, `require_both_primers` (default True), and `max_primer_errors`, `primer_search_window`, `min_quality`, `min_length`, `max_length`, which default by platform when left at -1. Outputs `<name>.fastq` with a new `FastqInfo`; read counts in output group `report`. Implemented in [trim_reads.py](https://github.com/modernmedici/rules_bio/blob/main/bio/private/trim_reads.py).
 - [golden_output_test](https://github.com/modernmedici/rules_bio/blob/main/bio/private/golden_test.bzl): Test rule that diffs the single output file of `actual` against the checked-in `expected` file and prints a unified diff on mismatch. Fails at analysis time if `actual` produces more or fewer than one file.
 - [fastq_stats.py](https://github.com/modernmedici/rules_bio/blob/main/bio/private/fastq_stats.py): Python tool that `fastq_qc` runs to compute the QC metrics.
 
@@ -31,7 +32,7 @@ Key facts for working with this repository:
 
 ## Optional
 
-- Planned rules, not yet implemented: `trim_reads` (primer and quality trimming), `classify_16s` (assign taxa to reads against a pinned 16S reference database), `abundance_table` (samples by species count matrix).
+- Planned rules, not yet implemented: `classify_16s` (assign taxa to reads against a pinned 16S reference database), `abundance_table` (samples by species count matrix).
 - Planned provider: `TaxonomyDbInfo` (reference database).
 - Planned macro: `microbiome_16s_pipeline(name, samples, db)` wiring the full pipeline.
 - [LICENSE](https://github.com/modernmedici/rules_bio/blob/main/LICENSE): Apache 2.0.
