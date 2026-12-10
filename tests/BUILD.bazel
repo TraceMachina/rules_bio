@@ -1,5 +1,7 @@
-load("//bio:defs.bzl", "fastq_qc", "fastq_reads", "golden_output_test", "trim_reads")
+load("//bio:defs.bzl", "fastq_qc", "fastq_reads", "golden_output_test", "taxonomy_db", "trim_reads")
 load(":classification_info_test.bzl", "classification_dump", "classification_stub")
+load(":provider_dump.bzl", "taxonomy_db_dump")
+load(":tool_versions.bzl", "tool_versions")
 
 fastq_qc(
     name = "tiny",
@@ -32,6 +34,34 @@ golden_output_test(
     name = "tiny_gz_qc_test",
     actual = ":tiny_gz",
     expected = "expected_qc.txt",
+)
+
+tool_versions(
+    name = "tool_versions",
+)
+
+golden_output_test(
+    name = "toolchains_test",
+    actual = ":tool_versions",
+    expected = "expected_tool_versions.txt",
+)
+
+taxonomy_db(
+    name = "mock_16s",
+    sequences = "mock_16s.fasta",
+    taxonomy = "mock_16s_taxonomy.tsv",
+    version = "test-1",
+)
+
+taxonomy_db_dump(
+    name = "mock_16s_dump",
+    db = ":mock_16s",
+)
+
+golden_output_test(
+    name = "taxonomy_db_test",
+    actual = ":mock_16s_dump",
+    expected = "expected_taxonomy_db.txt",
 )
 
 classification_stub(

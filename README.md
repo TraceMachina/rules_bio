@@ -141,12 +141,13 @@ flowchart TB
 | `FastqInfo` | Provider carrying reads, sample and platform | merged ([#2](https://github.com/modernmedici/rules_bio/pull/2)) |
 | `golden_output_test` | Compares an output file to an expected file | merged ([#6](https://github.com/modernmedici/rules_bio/pull/6)) |
 | `ClassificationInfo` | Provider carrying per-read taxonomic assignments | in review |
+| `TaxonomyDbInfo` | Provider carrying a pinned 16S reference database | in review |
+| `taxonomy_db` | Wraps a reference FASTA and taxonomy table into `TaxonomyDbInfo` | in review |
 | `fastq_reads` | Wraps a FASTQ file into `FastqInfo` without running anything | in review |
 | `sra_fastq` | Repository rule that fetches an SRA run's FASTQ, pinned by hash | in review |
 | `trim_reads` | Primer, quality and length trimming | in review |
 | `classify_16s` | Taxonomic classification of 16S reads | planned |
 | `abundance_table` | Per-sample taxon abundance table | planned |
-| `TaxonomyDbInfo` | Provider carrying a pinned 16S reference database | planned |
 | `microbiome_16s_pipeline` | Macro wiring QC, trimming, classification and abundance for many samples | planned |
 
 ### `fastq_qc`
@@ -255,6 +256,39 @@ read3	unclassified	unclassified	0
 | `taxon` | Semicolon-separated lineage, truncated at `rank`, or `unclassified` |
 | `rank` | Deepest rank assigned: `domain`, `phylum`, `class`, `order`, `family`, `genus`, `species`, or `unclassified` |
 | `confidence` | 0 to 1. Meaning depends on the classifier, e.g. alignment identity for minimap2. `0` for unclassified reads |
+
+### `TaxonomyDbInfo` and `taxonomy_db`
+
+`TaxonomyDbInfo` describes a 16S reference database. `classify_16s` will
+accept any target that provides it, so swapping databases is a one-line
+change.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `sequences` | `File` | Reference 16S sequences in FASTA format |
+| `taxonomy` | `File` | TSV mapping each sequence ID to a semicolon-separated lineage |
+| `name` | `string` | Database name, e.g. `"silva"` |
+| `version` | `string` | Release, e.g. `"138.1"` |
+| `index` | `File` or `None` | Optional prebuilt minimap2 index (`.mmi`) |
+
+`taxonomy_db` builds one from files you already have:
+
+```python
+load("@rules_bio//bio:defs.bzl", "taxonomy_db")
+
+taxonomy_db(
+    name = "silva",
+    sequences = "silva_138.1_16S.fasta",
+    taxonomy = "silva_138.1_taxonomy.tsv",
+    version = "138.1",          # required, so results record which release was used
+)
+```
+
+The taxonomy file has one line per reference sequence:
+
+```
+ecoli_1	Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia;Escherichia coli
+```
 
 ### `fastq_reads`
 
@@ -469,6 +503,41 @@ microbiome_16s_pipeline(        # planned
     db = "@silva//:138",
 )
 ```
+
+## Toolchains
+
+Analysis rules never call tools from `PATH`. They resolve them through
+Bazel toolchains, so every machine runs the same pinned binary.
+
+| Tool | Version | How it is provided | Used by |
+|---|---|---|---|
+| minimap2 | 2.31 | Built from the pinned source release on every platform | `classify_16s` |
+| seqkit | 2.14.0 | Prebuilt binary for macOS and Linux on arm64 and x86_64, each pinned by SHA-256 | `trim_reads` |
+| Python | from `rules_python` | Hermetic interpreter | `fastq_qc` |
+
+minimap2 only publishes a prebuilt binary for x86_64 Linux, so it is
+compiled from source. On arm64 it uses the upstream NEON code path, and on
+x86_64 it uses the portable SSE2 code path.
+
+Rules request a tool by toolchain type:
+
+```python
+def _impl(ctx):
+    minimap2 = ctx.toolchains["@rules_bio//bio/toolchains:minimap2_toolchain_type"]
+    ctx.actions.run(
+        executable = minimap2.executable,
+        tools = [minimap2.files_to_run],
+        ...
+    )
+
+my_rule = rule(
+    implementation = _impl,
+    toolchains = ["@rules_bio//bio/toolchains:minimap2_toolchain_type"],
+)
+```
+
+To upgrade a tool, change its version and hash in `MODULE.bazel` and
+update `tests/expected_tool_versions.txt`. A wrong hash fails the fetch.
 
 ## Usage
 
