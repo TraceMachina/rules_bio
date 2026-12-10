@@ -1,4 +1,5 @@
 load("//bio:defs.bzl", "fastq_qc", "golden_output_test", "taxonomy_db", "trim_reads")
+load(":classification_info_test.bzl", "classification_dump", "classification_stub")
 load(":provider_dump.bzl", "taxonomy_db_dump")
 
 fastq_qc(
@@ -30,6 +31,24 @@ golden_output_test(
     name = "taxonomy_db_test",
     actual = ":mock_16s_dump",
     expected = "expected_taxonomy_db.txt",
+)
+
+classification_stub(
+    name = "tiny_taxa",
+    assignments = "mock_assignments.tsv",
+    database = "mock_16s test-1",
+    sample = "tiny",
+)
+
+classification_dump(
+    name = "tiny_taxa_dump",
+    src = ":tiny_taxa",
+)
+
+golden_output_test(
+    name = "classification_info_test",
+    actual = ":tiny_taxa_dump",
+    expected = "expected_classification_info.txt",
 )
 
 # trim_reads on mock V3-V4 amplicons (341F/805R). The reads cover an exact
