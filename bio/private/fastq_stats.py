@@ -1,8 +1,16 @@
+import gzip
 import sys
+
+def _open(path):
+    with open(path, "rb") as f:
+        magic = f.read(2)
+    if magic == b"\x1f\x8b":
+        return gzip.open(path, "rt")
+    return open(path)
 
 def main(fastq_path, out_path):
     reads = bases = qual_sum = gc = 0
-    with open(fastq_path) as f:
+    with _open(fastq_path) as f:
         while True:
             header = f.readline()
             if not header:

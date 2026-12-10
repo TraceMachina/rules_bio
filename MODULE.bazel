@@ -41,3 +41,19 @@ SEQKIT_SHA256 = {
 ]
 
 register_toolchains("//bio/toolchains:all")
+
+# Real-data example for //examples/sra. Dev-only, and only fetched when an
+# example target is built, so //tests/... stays offline.
+sra_fastq = use_repo_rule("//bio:sra.bzl", "sra_fastq")
+
+sra_fastq(
+    name = "sra_SRR37290071",
+    accession = "SRR37290071",
+    dev_dependency = True,
+    platform = "nanopore",
+    sha256 = "6e836caa520451dcfed753d102651d543aebfc1330dde9fa404d75fadcc54b17",
+    urls = [
+        "https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR372/071/SRR37290071/SRR37290071_1.fastq.gz",
+        "http://ftp.sra.ebi.ac.uk/vol1/fastq/SRR372/071/SRR37290071/SRR37290071_1.fastq.gz",
+    ],
+)
