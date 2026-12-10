@@ -1,0 +1,46 @@
+load(":tool_toolchain.bzl", "bio_tool_toolchain")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["minimap2.BUILD.bazel"])
+
+toolchain_type(name = "minimap2_toolchain_type")
+
+toolchain_type(name = "seqkit_toolchain_type")
+
+# minimap2 is compiled from source for whichever platform runs the action.
+bio_tool_toolchain(
+    name = "minimap2_from_source",
+    tool = "@minimap2",
+)
+
+toolchain(
+    name = "minimap2_toolchain",
+    toolchain = ":minimap2_from_source",
+    toolchain_type = ":minimap2_toolchain_type",
+)
+
+# seqkit uses a prebuilt binary matching the execution platform.
+[
+    (
+        bio_tool_toolchain(
+            name = "seqkit_" + platform,
+            tool = "@seqkit_{}//:seqkit".format(platform),
+        ),
+        toolchain(
+            name = "seqkit_{}_toolchain".format(platform),
+            exec_compatible_with = [
+                "@platforms//os:" + os,
+                "@platforms//cpu:" + cpu,
+            ],
+            toolchain = ":seqkit_" + platform,
+            toolchain_type = ":seqkit_toolchain_type",
+        ),
+    )
+    for platform, os, cpu in [
+        ("darwin_amd64", "macos", "x86_64"),
+        ("darwin_arm64", "macos", "aarch64"),
+        ("linux_amd64", "linux", "x86_64"),
+        ("linux_arm64", "linux", "aarch64"),
+    ]
+]
