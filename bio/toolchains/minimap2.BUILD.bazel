@@ -27,6 +27,22 @@ COMMON_SRCS = [
     "splitidx.c",
 ]
 
+_UNSUPPORTED_CPU = "minimap2 is only configured for x86_64 and aarch64 execution platforms."
+
+# Flags that affect how every translation unit is compiled, shared by the
+# library and main.c so they agree on ABI details like the signedness of
+# `char`. Matches the upstream Makefile.
+COPTS = [
+    "-O2",
+    "-w",
+] + select(
+    {
+        "@platforms//cpu:aarch64": ["-D_FILE_OFFSET_BITS=64", "-fsigned-char"],
+        "@platforms//cpu:x86_64": ["-msse2"],
+    },
+    no_match_error = _UNSUPPORTED_CPU,
+)
+
 cc_library(
     name = "sse2neon",
     hdrs = ["sse2neon/emmintrin.h"],
@@ -37,35 +53,35 @@ cc_library(
     name = "libminimap2",
     srcs = COMMON_SRCS,
     hdrs = glob(["*.h"]),
-    copts = [
-        "-O2",
-        "-w",
-    ] + select({
-        "@platforms//cpu:aarch64": ["-D_FILE_OFFSET_BITS=64", "-fsigned-char"],
-        "//conditions:default": ["-msse2"],
-    }),
+    copts = COPTS,
     local_defines = [
         "HAVE_KALLOC",
         "KSW_SSE2_ONLY",
-    ] + select({
-        "@platforms//cpu:aarch64": ["__SSE2__"],
-        "//conditions:default": [],
-    }),
+    ] + select(
+        {
+            "@platforms//cpu:aarch64": ["__SSE2__"],
+            "@platforms//cpu:x86_64": [],
+        },
+        no_match_error = _UNSUPPORTED_CPU,
+    ),
     linkopts = select({
         # libm is part of libSystem on macOS and already linked.
         "@platforms//os:macos": ["-lpthread"],
         "//conditions:default": ["-lm", "-lpthread"],
     }),
-    deps = ["@zlib"] + select({
-        "@platforms//cpu:aarch64": [":sse2neon"],
-        "//conditions:default": [],
-    }),
+    deps = ["@zlib"] + select(
+        {
+            "@platforms//cpu:aarch64": [":sse2neon"],
+            "@platforms//cpu:x86_64": [],
+        },
+        no_match_error = _UNSUPPORTED_CPU,
+    ),
 )
 
 cc_binary(
     name = "minimap2",
     srcs = ["main.c"],
-    copts = ["-O2", "-w"],
+    copts = COPTS,
     local_defines = ["HAVE_KALLOC"],
     visibility = ["//visibility:public"],
     deps = [":libminimap2"],
