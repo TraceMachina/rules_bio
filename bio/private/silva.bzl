@@ -46,26 +46,47 @@ taxonomy TSV, which is the layout TaxonomyDbInfo expects.""",
 
 _URL = "https://www.arb-silva.de/fileadmin/silva_databases/release_{dir}/Exports/SILVA_{version}_SSURef_NR99_tax_silva.fasta.gz"
 
+# Values are inserted with repr(), so they are always valid, escaped
+# Starlark string literals.
 _BUILD = """\
-load("{silva}", "silva_taxonomy_db")
+load({silva}, "silva_taxonomy_db")
 
 silva_taxonomy_db(
-    name = "{version}",
-    fasta = "{filename}",
-    version = "{version}",
+    name = {version},
+    fasta = {filename},
+    version = {version},
     visibility = ["//visibility:public"],
 )
 """
 
+_HEX = "0123456789abcdef"
+_VERSION_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-"
+
+def _check(rctx):
+    """Fails the fetch on inputs that would weaken the hash pin."""
+    where = "silva_db(name = %r)" % getattr(rctx, "original_name", rctx.attr.name)
+    sha256 = rctx.attr.sha256.lower()
+    if not sha256:
+        fail("%s: sha256 must not be empty. An empty hash would skip verification." % where)
+    if len(sha256) != 64 or [c for c in sha256.elems() if c not in _HEX.elems()]:
+        fail("%s: sha256 must be 64 hex characters, got %r" % (where, rctx.attr.sha256))
+    if [u for u in rctx.attr.urls if not u]:
+        fail("%s: urls must not contain empty entries" % where)
+    version = rctx.attr.version
+    if not version or [c for c in version.elems() if c not in _VERSION_CHARS.elems()]:
+        fail("%s: version must be non-empty and use only letters, digits, '.', '_' or '-', got %r" % (where, version))
+    return sha256
+
 def _silva_db_impl(rctx):
+    sha256 = _check(rctx)
     version = rctx.attr.version
     urls = rctx.attr.urls or [_URL.format(dir = version.replace(".", "_"), version = version)]
     filename = "SILVA_%s.fasta.gz" % version
-    rctx.download(url = urls, output = filename, sha256 = rctx.attr.sha256)
+    rctx.download(url = urls, output = filename, sha256 = sha256)
     rctx.file("BUILD.bazel", _BUILD.format(
-        silva = str(Label("//bio/private:silva.bzl")),
-        version = version,
-        filename = filename,
+        silva = repr(str(Label("//bio/private:silva.bzl"))),
+        version = repr(version),
+        filename = repr(filename),
     ))
 
 silva_db = repository_rule(
@@ -76,7 +97,7 @@ The repository has one target named after the version, e.g.
 `@silva//:138.2`, that provides TaxonomyDbInfo.""",
     attrs = {
         "version": attr.string(mandatory = True, doc = "SILVA release, e.g. '138.2'."),
-        "sha256": attr.string(mandatory = True, doc = "SHA-256 of the downloaded FASTA."),
+        "sha256": attr.string(mandatory = True, doc = "SHA-256 of the downloaded FASTA, 64 hex characters. Required and never empty."),
         "urls": attr.string_list(doc = "Override the download URLs. Defaults to the SILVA NR99 export for `version`."),
     },
 )

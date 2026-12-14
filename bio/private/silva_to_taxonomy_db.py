@@ -19,8 +19,8 @@ def _open_text(path):
     with open(path, "rb") as f:
         magic = f.read(2)
     if magic == b"\x1f\x8b":
-        return gzip.open(path, "rt")
-    return open(path)
+        return gzip.open(path, "rt", encoding="utf-8")
+    return open(path, encoding="utf-8")
 
 
 def main(src, sequences_out, taxonomy_out):
@@ -28,7 +28,7 @@ def main(src, sequences_out, taxonomy_out):
     with _open_text(src) as fin, \
             open(sequences_out, "wb") as raw, \
             gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=6) as seqs, \
-            open(taxonomy_out, "w") as tax:
+            open(taxonomy_out, "w", encoding="utf-8") as tax:
         for lineno, line in enumerate(fin, 1):
             line = line.rstrip("\r\n")
             if line.startswith(">"):
