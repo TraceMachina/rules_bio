@@ -119,7 +119,7 @@ def quality_trim(qual, cutoff):
 def read_fastq(path):
     with open(path, "rb") as f:
         gz = f.read(2) == b"\x1f\x8b"
-    with (gzip.open(path, "rt") if gz else open(path)) as f:
+    with (gzip.open(path, "rt", encoding="utf-8") if gz else open(path, encoding="utf-8")) as f:
         while True:
             header = f.readline().rstrip("\r\n")
             if not header:
@@ -157,7 +157,7 @@ def main():
 
     counts = dict.fromkeys(
         ["reads_in", "no_primer", "reverse_complemented", "too_short", "too_long", "reads_out"], 0)
-    with open(args.output, "w") as out:
+    with open(args.output, "w", encoding="utf-8") as out:
         for header, seq, qual in read_fastq(args.input):
             counts["reads_in"] += 1
             if supplied:
@@ -186,7 +186,7 @@ def main():
             counts["reads_out"] += 1
             out.write(f"{header}\n{seq}\n+\n{qual}\n")
 
-    with open(args.report, "w") as rep:
+    with open(args.report, "w", encoding="utf-8") as rep:
         for key, value in counts.items():
             rep.write(f"{key}\t{value}\n")
 

@@ -1,0 +1,4 @@
+read_id	taxon	rank	confidence
+alpha_noisy	Bacteria;Phylum1;Class1;Order1;Family1;Genusa;Genusa alpha	species	0.9591
+gamma_noisy	Bacteria;Phylum1;Class1;Order1;Family1;Genusg	genus	0.9628
+random_long	unclassified	unclassified	0

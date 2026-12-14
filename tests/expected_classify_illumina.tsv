@@ -1,0 +1,8 @@
+read_id	taxon	rank	confidence
+alpha_exact	Bacteria;Phylum1;Class1;Order1;Family1;Genusa;Genusa alpha	species	1.0000
+beta_one_mismatch	Bacteria;Phylum1;Class1;Order1;Family1;Genusa;Genusa beta	species	0.9960
+gamma_delta_tie	Bacteria;Phylum1;Class1;Order1;Family1;Genusg	genus	1.0000
+far_exact	Bacteria;Phylum2;Class2;Order2;Family2;Genusf;Genusf far	species	1.0000
+low_identity	unclassified	unclassified	0
+chimera	unclassified	unclassified	0
+random	unclassified	unclassified	0

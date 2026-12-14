@@ -1,4 +1,4 @@
-load("//bio:defs.bzl", "fastq_qc", "golden_output_test", "taxonomy_db", "trim_reads")
+load("//bio:defs.bzl", "classify_16s", "fastq_qc", "golden_output_test", "taxonomy_db", "trim_reads")
 load(":classification_info_test.bzl", "classification_dump", "classification_stub")
 load(":provider_dump.bzl", "taxonomy_db_dump")
 load(":tool_versions.bzl", "tool_versions")
@@ -167,4 +167,65 @@ golden_output_test(
     name = "trim_reads_one_primer_report_test",
     actual = ":amplicons_one_primer_report",
     expected = "expected_trim_report_one_primer.txt",
+)
+
+# classify_16s against a synthetic database: two species of one genus 3%
+# apart, two references with identical sequences but different species (so
+# reads must get their genus), and an unrelated organism. The reads carry
+# known edits, and the expected assignments were written from how they were
+# built, not from classify_16s' output.
+taxonomy_db(
+    name = "classify_db",
+    sequences = "classify_db.fasta",
+    taxonomy = "classify_db_taxonomy.tsv",
+    version = "test-1",
+)
+
+fastq_qc(
+    name = "classify_reads_illumina",
+    fastq = "classify_reads_illumina.fastq",
+    platform = "illumina",
+)
+
+classify_16s(
+    name = "classify_illumina",
+    src = ":classify_reads_illumina",
+    database = ":classify_db",
+)
+
+golden_output_test(
+    name = "classify_16s_illumina_test",
+    actual = ":classify_illumina",
+    expected = "expected_classify_illumina.tsv",
+)
+
+classification_dump(
+    name = "classify_illumina_info",
+    src = ":classify_illumina",
+)
+
+golden_output_test(
+    name = "classify_16s_provider_test",
+    actual = ":classify_illumina_info",
+    expected = "expected_classify_provider.txt",
+)
+
+# Long noisy reads (4% substitutions, insertions and deletions) use the
+# Nanopore preset and identity floor.
+fastq_qc(
+    name = "classify_reads_nanopore",
+    fastq = "classify_reads_nanopore.fastq",
+    platform = "nanopore",
+)
+
+classify_16s(
+    name = "classify_nanopore",
+    src = ":classify_reads_nanopore",
+    database = ":classify_db",
+)
+
+golden_output_test(
+    name = "classify_16s_nanopore_test",
+    actual = ":classify_nanopore",
+    expected = "expected_classify_nanopore.tsv",
 )
