@@ -1,8 +1,16 @@
+import gzip
 import sys
+
+def _open(path):
+    with open(path, "rb") as f:
+        magic = f.read(2)
+    if magic == b"\x1f\x8b":
+        return gzip.open(path, "rt", encoding="utf-8")
+    return open(path, encoding="utf-8")
 
 def main(fastq_path, out_path):
     reads = bases = qual_sum = gc = 0
-    with open(fastq_path) as f:
+    with _open(fastq_path) as f:
         while True:
             header = f.readline()
             if not header:
@@ -14,7 +22,7 @@ def main(fastq_path, out_path):
             bases += len(seq)
             gc += seq.upper().count("G") + seq.upper().count("C")
             qual_sum += sum(ord(c) - 33 for c in qual)  # Phred+33
-    with open(out_path, "w") as out:
+    with open(out_path, "w", encoding="utf-8") as out:
         out.write(f"reads\t{reads}\n")
         out.write(f"bases\t{bases}\n")
         out.write(f"mean_quality\t{qual_sum / bases if bases else 0:.2f}\n")

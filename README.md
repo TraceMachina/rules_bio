@@ -143,6 +143,8 @@ flowchart TB
 | `ClassificationInfo` | Provider carrying per-read taxonomic assignments | in review |
 | `TaxonomyDbInfo` | Provider carrying a pinned 16S reference database | in review |
 | `taxonomy_db` | Wraps a reference FASTA and taxonomy table into `TaxonomyDbInfo` | in review |
+| `fastq_reads` | Wraps a FASTQ file into `FastqInfo` without running anything | in review |
+| `sra_fastq` | Repository rule that fetches an SRA run's FASTQ, pinned by hash | in review |
 | `trim_reads` | Primer, quality and length trimming | in review |
 | `classify_16s` | Taxonomic classification of 16S reads | planned |
 | `abundance_table` | Per-sample taxon abundance table | planned |
@@ -180,6 +182,10 @@ fastq_qc(
 The output file is `sample1_qc_qc.txt`. The target also returns a
 `FastqInfo` provider so downstream rules can consume the reads without
 re-declaring them.
+
+`fastq` accepts plain or gzipped FASTQ (`.fastq`, `.fq`, `.fastq.gz`,
+`.fq.gz`), either as a file or as any target that outputs a single FASTQ,
+such as `fastq_reads` or `@sra_…//:reads`.
 
 ### `FastqInfo`
 
@@ -283,6 +289,57 @@ The taxonomy file has one line per reference sequence:
 ```
 ecoli_1	Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia;Escherichia coli
 ```
+
+### `fastq_reads`
+
+Wraps an existing FASTQ file into `FastqInfo` without running any
+action. Use it when the reads come from somewhere other than a rule,
+for example a checked-in file or a fetched dataset.
+
+```python
+load("@rules_bio//bio:defs.bzl", "fastq_reads")
+
+fastq_reads(
+    name = "sample1",
+    fastq = "sample1.fastq.gz",
+    platform = "illumina",    # sample defaults to the target name
+)
+```
+
+### `sra_fastq`
+
+A repository rule that downloads one run from the NCBI Sequence Read
+Archive and pins it by SHA-256. A changed or corrupted download fails the
+fetch instead of silently changing results. The repository has a single
+target, `:reads`, that provides `FastqInfo`, with `sample` set to the
+accession unless you override it.
+
+In MODULE.bazel:
+
+```python
+sra_fastq = use_repo_rule("@rules_bio//bio:sra.bzl", "sra_fastq")
+
+sra_fastq(
+    name = "sra_SRR37290071",
+    accession = "SRR37290071",
+    platform = "nanopore",
+    sha256 = "6e836caa520451dcfed753d102651d543aebfc1330dde9fa404d75fadcc54b17",
+    urls = [
+        "https://ftp.sra.ebi.ac.uk/vol1/fastq/SRR372/071/SRR37290071/SRR37290071_1.fastq.gz",
+        "http://ftp.sra.ebi.ac.uk/vol1/fastq/SRR372/071/SRR37290071/SRR37290071_1.fastq.gz",
+    ],
+)
+```
+
+Then use `@sra_SRR37290071//:reads` anywhere a FASTQ is expected.
+
+ENA mirrors SRA runs as gzipped FASTQ. Find a run's URLs with
+`https://www.ebi.ac.uk/ena/portal/api/filereport?accession=<run>&result=read_run&fields=fastq_ftp,fastq_md5`,
+download it once, and check the MD5 before recording the SHA-256 with
+`shasum -a 256`. Listing several URLs gives Bazel fallbacks if one
+mirror is flaky. The hash still guards the content. Set
+`gzipped = False` for uncompressed downloads. Paired-end runs have
+`_1` and `_2` files. Fetch each as its own repository.
 
 ### `trim_reads`
 
@@ -522,7 +579,17 @@ assignments table, and runs `trim_reads` on mock V3-V4 amplicons
 (`tests/amplicons.fastq`) covering reverse-strand reads, primer errors,
 missing primers, low-quality tails and length filtering. The expected
 trimming outputs were built from the known inserts, not from the
-trimmer's own output.
+trimmer's own output. A gzipped copy of the tiny reads, wrapped with
+`fastq_reads`, must produce the same QC report. These tests need no
+network.
+
+`examples/sra` runs `fastq_qc` on a real nanopore 16S run
+(SRR37290071, 649 reads) fetched with `sra_fastq`. Its targets are tagged
+`manual` because they download about 800 KB, so build them explicitly:
+
+```
+bazel test //examples/sra:SRR37290071_qc_test
+```
 
 ## License
 
