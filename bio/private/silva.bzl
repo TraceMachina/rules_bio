@@ -1,6 +1,8 @@
 load(":providers.bzl", "TaxonomyDbInfo")
 
 def _silva_taxonomy_db_impl(ctx):
+    if not ctx.attr.version or [c for c in ctx.attr.version.elems() if c in " \t\n"]:
+        fail("%s: version must be non-empty and contain no whitespace, got %r" % (ctx.label, ctx.attr.version))
     sequences = ctx.actions.declare_file(ctx.label.name + "/sequences.fasta.gz")
     taxonomy = ctx.actions.declare_file(ctx.label.name + "/taxonomy.tsv")
     ctx.actions.run(
@@ -84,7 +86,7 @@ def _silva_db_impl(rctx):
     filename = "SILVA_%s.fasta.gz" % version
     rctx.download(url = urls, output = filename, sha256 = sha256)
     rctx.file("BUILD.bazel", _BUILD.format(
-        silva = repr(str(Label("//bio/private:silva.bzl"))),
+        silva = repr(str(Label("//bio:defs.bzl"))),
         version = repr(version),
         filename = repr(filename),
     ))
