@@ -28,7 +28,7 @@ def read_ids(path):
     """Yields read IDs in file order: the header up to the first whitespace."""
     with open(path, "rb") as f:
         gz = f.read(2) == b"\x1f\x8b"
-    with (gzip.open(path, "rt") if gz else open(path)) as f:
+    with (gzip.open(path, "rt", encoding="utf-8") if gz else open(path, encoding="utf-8")) as f:
         for i, line in enumerate(f):
             if i % 4 == 0:
                 if not line.startswith("@"):
@@ -39,7 +39,7 @@ def read_ids(path):
 
 def read_taxonomy(path):
     lineages = {}
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         for lineno, line in enumerate(f, 1):
             line = line.rstrip("\r\n")
             if not line:
@@ -54,7 +54,7 @@ def read_taxonomy(path):
 def read_alignments(path, min_identity, min_coverage):
     """Returns {read_id: [(score, identity, target)]} for qualifying hits."""
     hits = {}
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         for line in f:
             cols = line.rstrip("\n").split("\t")
             qname, qlen, qstart, qend = cols[0], int(cols[1]), int(cols[2]), int(cols[3])
@@ -94,7 +94,7 @@ def main():
     lineages = read_taxonomy(args.taxonomy)
     hits = read_alignments(args.paf, args.min_identity, args.min_coverage)
 
-    with open(args.output, "w") as out:
+    with open(args.output, "w", encoding="utf-8") as out:
         out.write("read_id\ttaxon\trank\tconfidence\n")
         for read_id in read_ids(args.reads):
             taxon, rank, confidence = "unclassified", "unclassified", "0"
