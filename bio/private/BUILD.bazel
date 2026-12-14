@@ -12,3 +12,10 @@ py_binary(
     main = "trim_reads.py",
     visibility = ["//visibility:public"],
 )
+
+py_binary(
+    name = "classify_16s_tool",
+    srcs = ["classify_16s.py"],
+    main = "classify_16s.py",
+    visibility = ["//visibility:public"],
+)

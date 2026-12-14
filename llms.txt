@@ -10,7 +10,7 @@ Key facts for working with this repository:
 - Uses Bzlmod (`MODULE.bazel`), Bazel 9.3.3, and depends on `rules_python` 1.7.0.
 - Rules pass data through providers. `FastqInfo` carries a FASTQ `File` plus `sample` and `platform` (`"illumina"` or `"nanopore"`).
 - Run the tests with `bazel test //tests/...`.
-- Tools come from toolchains, never `PATH`: `//bio/toolchains:minimap2_toolchain_type` (minimap2 2.31, built from source) and `//bio/toolchains:seqkit_toolchain_type` (seqkit 2.14.0, prebuilt per platform). The toolchain exposes `executable` and `files_to_run`.
+- Tools come from toolchains, never `PATH`: `//bio/toolchains:minimap2_toolchain_type` (minimap2 2.31, built from source) and `//bio/toolchains:seqkit_toolchain_type` (seqkit 2.14.0, prebuilt per platform, not used by any rule yet). The toolchain exposes `executable` and `files_to_run`.
 
 ## Implemented
 
@@ -19,6 +19,7 @@ Key facts for working with this repository:
 - [ClassificationInfo](https://github.com/modernmedici/rules_bio/blob/main/bio/private/providers.bzl): Provider with fields `assignments` (File), `sample` (string), `database` (string, exactly `"<name> <version>"` from the `TaxonomyDbInfo` used, joined by one space, e.g. `"silva 138.2"`). `assignments` is a TSV with header `read_id\ttaxon\trank\tconfidence` and one row per input read; unclassified reads have taxon and rank `unclassified` and confidence `0`.
 - [TaxonomyDbInfo](https://github.com/modernmedici/rules_bio/blob/main/bio/private/providers.bzl): Provider for a 16S reference database with fields `sequences` (FASTA File), `taxonomy` (TSV File of sequence ID to lineage), `name`, `version`, and optional `index` (minimap2 .mmi File).
 - [taxonomy_db](https://github.com/modernmedici/rules_bio/blob/main/bio/private/taxonomy_db.bzl): Wraps a reference FASTA and taxonomy TSV into `TaxonomyDbInfo`. Attributes: `sequences`, `taxonomy`, `version` (required), `db_name` (defaults to target name), `index` (optional).
+- [classify_16s](https://github.com/modernmedici/rules_bio/blob/main/bio/private/classify_16s.bzl): Aligns reads (`src`, FastqInfo) to `database` (TaxonomyDbInfo) with minimap2 from the toolchain (`-x sr` for illumina, `-x map-ont` for nanopore, `-c --secondary=yes -N 50`). Keeps hits passing `min_identity` (string, default "0.97" illumina / "0.90" nanopore) and `min_coverage` (string, default "0.8"), and assigns the lowest common ancestor of the best-scoring tied references. Outputs `<name>_assignments.tsv` and `ClassificationInfo` with `database = "<name> <version>"`. PAF in output group `alignments`. Implemented in [classify_16s.py](https://github.com/modernmedici/rules_bio/blob/main/bio/private/classify_16s.py).
 - [trim_reads](https://github.com/modernmedici/rules_bio/blob/main/bio/private/trim_reads.bzl): Removes primers (edit-distance search with IUPAC codes, both strands, output in forward orientation), trims low-quality ends (BWA/cutadapt algorithm) and filters by length. Attributes: `src` (FastqInfo, required), `forward_primer`, `reverse_primer`, `require_both_primers` (default True), and `max_primer_errors`, `primer_search_window`, `min_quality`, `min_length`, `max_length`, which default by platform when left at -1. Outputs `<name>.fastq` with a new `FastqInfo`; read counts in output group `report`. Implemented in [trim_reads.py](https://github.com/modernmedici/rules_bio/blob/main/bio/private/trim_reads.py).
 - [golden_output_test](https://github.com/modernmedici/rules_bio/blob/main/bio/private/golden_test.bzl): Test rule that diffs the single output file of `actual` against the checked-in `expected` file and prints a unified diff on mismatch. Fails at analysis time if `actual` produces more or fewer than one file.
 - [fastq_stats.py](https://github.com/modernmedici/rules_bio/blob/main/bio/private/fastq_stats.py): Python tool that `fastq_qc` runs to compute the QC metrics.
@@ -36,6 +37,6 @@ Key facts for working with this repository:
 
 ## Optional
 
-- Planned rules, not yet implemented: `classify_16s` (assign taxa to reads against a pinned 16S reference database), `abundance_table` (samples by species count matrix).
+- Planned rules, not yet implemented: `abundance_table` (samples by species count matrix).
 - Planned macro: `microbiome_16s_pipeline(name, samples, db)` wiring the full pipeline.
 - [LICENSE](https://github.com/modernmedici/rules_bio/blob/main/LICENSE): Apache 2.0.

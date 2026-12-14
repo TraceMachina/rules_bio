@@ -144,7 +144,7 @@ flowchart TB
 | `TaxonomyDbInfo` | Provider carrying a pinned 16S reference database | in review |
 | `taxonomy_db` | Wraps a reference FASTA and taxonomy table into `TaxonomyDbInfo` | in review |
 | `trim_reads` | Primer, quality and length trimming | in review |
-| `classify_16s` | Taxonomic classification of 16S reads | planned |
+| `classify_16s` | Assigns a taxon to every read by aligning it to a 16S database | in review |
 | `abundance_table` | Per-sample taxon abundance table | planned |
 | `microbiome_16s_pipeline` | Macro wiring QC, trimming, classification and abundance for many samples | planned |
 
@@ -349,6 +349,68 @@ That suits Nanopore runs with many partial reads, and Illumina reads
 shorter than the amplicon. Leaving out both primers skips primer
 trimming entirely.
 
+### `classify_16s`
+
+Assigns a taxon to every read by aligning it against a 16S reference
+database. This is the identification step of the pipeline.
+
+```python
+load("@rules_bio//bio:defs.bzl", "classify_16s")
+
+classify_16s(
+    name = "sample1_taxa",
+    src = ":sample1_trimmed",     # anything providing FastqInfo
+    database = "@silva//:138.2",  # anything providing TaxonomyDbInfo
+)
+```
+
+How a read is classified:
+
+1. **Align.** minimap2 from the toolchain aligns every read to the
+   database with base-level alignment (`-c`), keeping secondary hits
+   (`-N 50`). The preset follows `FastqInfo.platform`: `-x sr` for
+   Illumina, `-x map-ont` for Nanopore.
+2. **Filter.** Hits must reach `min_identity` (matching bases over the
+   alignment length) and `min_coverage` (fraction of the read aligned).
+   The coverage check stops a chimeric read from being called on the
+   strength of a short perfect match.
+3. **Resolve ties.** 16S genes are often identical across closely
+   related species. When several references share the best alignment
+   score, the read gets the **lowest common ancestor** of their lineages,
+   e.g. the genus instead of an arbitrary species.
+
+Reads with no qualifying hit are reported as `unclassified`. The output
+`<name>_assignments.tsv` is in the `ClassificationInfo` format, with
+`confidence` set to the best hit's identity, and `database` recorded as
+`"<name> <version>"`. The raw PAF alignments are in the `alignments`
+output group.
+
+| Attribute | Default | Meaning |
+|---|---|---|
+| `min_identity` | `"0.97"` Illumina, `"0.90"` Nanopore | Minimum alignment identity, 0 to 1 |
+| `min_coverage` | `"0.8"` | Minimum fraction of the read that must align, 0 to 1 |
+
+Both are strings because Bazel has no float attribute type. They are
+checked at analysis time.
+
+Ranks come from position in the lineage: `domain`, `phylum`, `class`,
+`order`, `family`, `genus`, `species`. Lineages deeper than seven levels,
+such as some eukaryotes in SILVA, report their deepest levels as
+`species`.
+
+Alignment and assignment are separate actions. Changing only the taxonomy
+file re-runs just the assignment step. Changing the reference sequences
+re-runs alignment too. QC and trimming are untouched either way.
+
+If the `TaxonomyDbInfo` has a prebuilt `index` (`.mmi`), minimap2 uses
+it. Otherwise it indexes `sequences` in memory on each run. For SILVA
+138.2 NR99 (510,495 sequences), indexing plus aligning 423 Nanopore reads
+took about 14 seconds and 4.6 GB of memory on an Apple M-series laptop.
+
+With SILVA, many references end in placeholder organism names such as
+`uncultured bacterium`, and reads matching them are reported at
+`species` rank. Treat those as genus-level calls.
+
 ### `golden_output_test`
 
 A test rule that diffs a target's single output file against a checked-in
@@ -416,10 +478,10 @@ trim_reads(
     reverse_primer = "GACTACHVGGGTATCTAATCC",
 )
 
-classify_16s(                   # planned
+classify_16s(
     name = "sample1_taxa",
-    src = ":sample1_trimmed",   # FastqInfo
-    database = "@silva//:138",  # TaxonomyDbInfo, pinned by hash in MODULE.bazel
+    src = ":sample1_trimmed",     # FastqInfo
+    database = "@silva//:138.2",  # TaxonomyDbInfo, pinned by hash in MODULE.bazel
 )
 
 abundance_table(                # planned
@@ -455,7 +517,7 @@ Bazel toolchains, so every machine runs the same pinned binary.
 | Tool | Version | How it is provided | Used by |
 |---|---|---|---|
 | minimap2 | 2.31 | Built from the pinned source release on every platform | `classify_16s` |
-| seqkit | 2.14.0 | Prebuilt binary for macOS and Linux on arm64 and x86_64, each pinned by SHA-256 | `trim_reads` |
+| seqkit | 2.14.0 | Prebuilt binary for macOS and Linux on arm64 and x86_64, each pinned by SHA-256 | Not used yet. `trim_reads` uses its own Python tool because `seqkit amplicon` can't combine degenerate primers with mismatches |
 | Python | from `rules_python` | Hermetic interpreter | `fastq_qc` |
 
 minimap2 only publishes a prebuilt binary for x86_64 Linux, so it is
@@ -522,7 +584,10 @@ assignments table, and runs `trim_reads` on mock V3-V4 amplicons
 (`tests/amplicons.fastq`) covering reverse-strand reads, primer errors,
 missing primers, low-quality tails and length filtering. The expected
 trimming outputs were built from the known inserts, not from the
-trimmer's own output.
+trimmer's own output. `classify_16s` is checked against a synthetic
+database with near-identical species, references tied on identical
+sequences, and reads that fail on identity, on coverage, or align
+nowhere.
 
 ## License
 
