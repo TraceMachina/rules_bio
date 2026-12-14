@@ -1,0 +1,47 @@
+# Fetches SILVA 138.2 (SSU NR99, about 200 MB) pinned by hash and checks the
+# resulting TaxonomyDbInfo.
+#
+# Targets are tagged "manual" because they download the database. Build
+# them explicitly:
+#
+#   bazel test //examples/silva:silva_provider_test //examples/silva:silva_summary_test
+
+load("//bio:defs.bzl", "golden_output_test")
+load("//tests:provider_dump.bzl", "taxonomy_db_dump")
+
+taxonomy_db_dump(
+    name = "silva_dump",
+    db = "@silva//:138.2",
+    tags = ["manual"],
+)
+
+golden_output_test(
+    name = "silva_provider_test",
+    actual = ":silva_dump",
+    expected = "expected_silva_provider.txt",
+    tags = ["manual"],
+)
+
+# Sequence count and reads per domain, so a changed release is obvious.
+genrule(
+    name = "silva_summary",
+    srcs = ["@silva//:138.2"],
+    outs = ["silva_summary.txt"],
+    cmd = """
+for f in $(SRCS); do
+  case "$$f" in *taxonomy.tsv) tax="$$f" ;; esac
+done
+{
+  printf 'sequences\\t%s\\n' "$$(wc -l < "$$tax" | tr -d ' ')"
+  cut -f2 "$$tax" | cut -d';' -f1 | LC_ALL=C sort | uniq -c | awk '{print "domain_" $$2 "\\t" $$1}'
+} > $@
+""",
+    tags = ["manual"],
+)
+
+golden_output_test(
+    name = "silva_summary_test",
+    actual = ":silva_summary",
+    expected = "expected_silva_summary.txt",
+    tags = ["manual"],
+)

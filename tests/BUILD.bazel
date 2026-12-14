@@ -1,6 +1,6 @@
-load("//bio:defs.bzl", "fastq_qc", "golden_output_test", "taxonomy_db", "trim_reads")
+load("//bio:defs.bzl", "fastq_qc", "golden_output_test", "silva_taxonomy_db", "taxonomy_db", "trim_reads")
 load(":classification_info_test.bzl", "classification_dump", "classification_stub")
-load(":provider_dump.bzl", "taxonomy_db_dump")
+load(":provider_dump.bzl", "taxonomy_db_contents", "taxonomy_db_dump")
 load(":tool_versions.bzl", "tool_versions")
 
 fastq_qc(
@@ -42,6 +42,35 @@ golden_output_test(
     name = "taxonomy_db_test",
     actual = ":mock_16s_dump",
     expected = "expected_taxonomy_db.txt",
+)
+
+# A SILVA-style export: lineage in the headers, RNA bases, wrapped lines.
+silva_taxonomy_db(
+    name = "mock_silva",
+    fasta = "mock_silva.fasta",
+    version = "test-1",
+)
+
+taxonomy_db_dump(
+    name = "mock_silva_dump",
+    db = ":mock_silva",
+)
+
+golden_output_test(
+    name = "silva_provider_test",
+    actual = ":mock_silva_dump",
+    expected = "expected_silva_provider.txt",
+)
+
+taxonomy_db_contents(
+    name = "mock_silva_contents",
+    db = ":mock_silva",
+)
+
+golden_output_test(
+    name = "silva_contents_test",
+    actual = ":mock_silva_contents",
+    expected = "expected_silva_contents.txt",
 )
 
 classification_stub(

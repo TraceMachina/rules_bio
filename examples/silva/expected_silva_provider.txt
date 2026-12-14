@@ -1,0 +1,5 @@
+name	silva
+version	138.2
+sequences	../+silva_db+silva/138.2/sequences.fasta.gz
+taxonomy	../+silva_db+silva/138.2/taxonomy.tsv
+index	None
