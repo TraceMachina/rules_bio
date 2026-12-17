@@ -1,0 +1,9 @@
+read_id	taxon	rank	confidence
+gut_ec1	Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia;Escherichia coli	species	0.99
+gut_ec2	Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia;Escherichia coli	species	0.99
+gut_ec3	Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia;Escherichia coli	species	0.99
+gut_ec4	Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia;Escherichia coli	species	0.99
+gut_bs1	Bacteria;Bacillota;Bacilli;Bacillales;Bacillaceae;Bacillus;Bacillus subtilis	species	0.98
+gut_bs2	Bacteria;Bacillota;Bacilli;Bacillales;Bacillaceae;Bacillus;Bacillus subtilis	species	0.98
+gut_bacillus_tie	Bacteria;Bacillota;Bacilli;Bacillales;Bacillaceae;Bacillus	genus	0.99
+gut_unclassified	unclassified	unclassified	0

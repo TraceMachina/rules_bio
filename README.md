@@ -145,7 +145,7 @@ flowchart TB
 | `taxonomy_db` | Wraps a reference FASTA and taxonomy table into `TaxonomyDbInfo` | in review |
 | `trim_reads` | Primer, quality and length trimming | in review |
 | `classify_16s` | Taxonomic classification of 16S reads | planned |
-| `abundance_table` | Per-sample taxon abundance table | planned |
+| `abundance_table` | Combines samples into a taxa-by-samples count or proportion table | in review |
 | `microbiome_16s_pipeline` | Macro wiring QC, trimming, classification and abundance for many samples | planned |
 
 ### `fastq_qc`
@@ -349,6 +349,62 @@ That suits Nanopore runs with many partial reads, and Illumina reads
 shorter than the amplicon. Leaving out both primers skips primer
 trimming entirely.
 
+### `abundance_table`
+
+Combines per-sample classifications into one table: a row per taxon, a
+column per sample. This is the standard input for diversity and
+differential-abundance analysis.
+
+```python
+load("@rules_bio//bio:defs.bzl", "abundance_table")
+
+abundance_table(
+    name = "study_genus",
+    srcs = [":gut_taxa", ":skin_taxa"],   # anything providing ClassificationInfo
+    rank = "genus",                       # domain, phylum, ..., species (default)
+    relative = False,                     # True for per-sample proportions
+)
+```
+
+The output `<name>.tsv` has a `taxon` column, then one column per sample
+in `srcs` order. Every read lands in exactly one row, so each column sums
+to the sample's read count, or to 1 with `relative = True`:
+
+```
+taxon                                                       gut  skin
+Bacteria;Pseudomonadota;...;Enterobacteriaceae;Escherichia  4    1
+Bacteria;Bacillota;Bacilli;Bacillales;Bacillaceae;Bacillus  3    0
+Bacteria;Bacillota;...;Staphylococcaceae;Staphylococcus     0    3
+Bacteria;Bacillota;...;Staphylococcaceae;unresolved         0    1
+unclassified                                                1    3
+```
+
+| Row | Reads counted |
+|---|---|
+| A lineage cut to `rank` | Reads classified at `rank` or deeper |
+| `<lineage>;unresolved` | Reads classified only above `rank`, e.g. a read tied between species of one genus, in a species table. They are placed, just not to the rank asked for, so they are kept rather than dropped |
+| `unclassified` | Reads with no qualifying hit |
+
+Rows are sorted by total count across samples, then by name, with
+`unclassified` last.
+
+`abundance_table` fails at analysis time, before anything runs, if:
+
+- `srcs` were classified against different databases. The same read can
+  get different taxa from different references, so the counts wouldn't
+  be comparable. The error lists which inputs used which database.
+- Two inputs share a sample name, because sample names become the column
+  headers.
+
+Sample names come from `FastqInfo.sample`, which `fastq_qc` defaults to
+its own target name. Set `sample` on the first rule in each chain, e.g.
+`fastq_qc(name = "gut_qc", sample = "gut", ...)`, or the columns will be
+headed `gut_qc`.
+
+Adding a sample to `srcs` re-runs only that sample's trimming and
+classification, plus this aggregation. The other samples' results are
+reused from the cache.
+
 ### `golden_output_test`
 
 A test rule that diffs a target's single output file against a checked-in
@@ -422,9 +478,10 @@ classify_16s(                   # planned
     database = "@silva//:138",  # TaxonomyDbInfo, pinned by hash in MODULE.bazel
 )
 
-abundance_table(                # planned
+abundance_table(
     name = "all_samples",
     srcs = [":sample1_taxa", ":sample2_taxa"],   # ClassificationInfo
+    rank = "genus",
 )
 ```
 
@@ -522,7 +579,9 @@ assignments table, and runs `trim_reads` on mock V3-V4 amplicons
 (`tests/amplicons.fastq`) covering reverse-strand reads, primer errors,
 missing primers, low-quality tails and length filtering. The expected
 trimming outputs were built from the known inserts, not from the
-trimmer's own output.
+trimmer's own output. `abundance_table` is checked on two mock samples
+with known compositions, at species, genus and phylum rank and as
+proportions, against tables written by hand.
 
 ## License
 

@@ -12,3 +12,10 @@ py_binary(
     main = "trim_reads.py",
     visibility = ["//visibility:public"],
 )
+
+py_binary(
+    name = "abundance_table_tool",
+    srcs = ["abundance_table.py"],
+    main = "abundance_table.py",
+    visibility = ["//visibility:public"],
+)
