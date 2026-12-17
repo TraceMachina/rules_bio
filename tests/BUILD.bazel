@@ -1,4 +1,4 @@
-load("//bio:defs.bzl", "fastq_qc", "golden_output_test", "taxonomy_db", "trim_reads")
+load("//bio:defs.bzl", "abundance_table", "fastq_qc", "golden_output_test", "taxonomy_db", "trim_reads")
 load(":classification_info_test.bzl", "classification_dump", "classification_stub")
 load(":provider_dump.bzl", "taxonomy_db_dump")
 load(":tool_versions.bzl", "tool_versions")
@@ -168,3 +168,48 @@ golden_output_test(
     actual = ":amplicons_one_primer_report",
     expected = "expected_trim_report_one_primer.txt",
 )
+
+# abundance_table on two mock samples with known compositions:
+#   gut:  4 E. coli, 2 B. subtilis, 1 read resolved only to Bacillus (genus),
+#         1 unclassified
+#   skin: 3 S. aureus, 1 E. coli, 1 read resolved only to Staphylococcaceae
+#         (family), 3 unclassified
+# The expected tables were written by hand from these compositions.
+classification_stub(
+    name = "abundance_gut",
+    assignments = "abundance_gut.tsv",
+    database = "mock_16s test-1",
+    sample = "gut",
+)
+
+classification_stub(
+    name = "abundance_skin",
+    assignments = "abundance_skin.tsv",
+    database = "mock_16s test-1",
+    sample = "skin",
+)
+
+[
+    (
+        abundance_table(
+            name = "abundance_" + rank + ("_relative" if relative else ""),
+            srcs = [
+                ":abundance_gut",
+                ":abundance_skin",
+            ],
+            rank = rank,
+            relative = relative,
+        ),
+        golden_output_test(
+            name = "abundance_table_" + rank + ("_relative" if relative else "") + "_test",
+            actual = ":abundance_" + rank + ("_relative" if relative else ""),
+            expected = "expected_abundance_" + rank + ("_relative" if relative else "") + ".tsv",
+        ),
+    )
+    for rank, relative in [
+        ("species", False),
+        ("genus", False),
+        ("phylum", False),
+        ("species", True),
+    ]
+]
