@@ -137,13 +137,13 @@ flowchart TB
 
 | Rule | What it does | Status |
 |---|---|---|
-| `fastq_qc` | Read count, bases, mean quality, GC% for a FASTQ | merged ([#1](https://github.com/modernmedici/rules_bio/pull/1)) |
-| `FastqInfo` | Provider carrying reads, sample and platform | merged ([#2](https://github.com/modernmedici/rules_bio/pull/2)) |
-| `golden_output_test` | Compares an output file to an expected file | merged ([#6](https://github.com/modernmedici/rules_bio/pull/6)) |
-| `ClassificationInfo` | Provider carrying per-read taxonomic assignments | in review |
-| `TaxonomyDbInfo` | Provider carrying a pinned 16S reference database | in review |
-| `taxonomy_db` | Wraps a reference FASTA and taxonomy table into `TaxonomyDbInfo` | in review |
-| `trim_reads` | Primer, quality and length trimming | in review |
+| `fastq_qc` | Read count, bases, mean quality, GC% for a FASTQ | merged ([a0c654e](https://github.com/TraceMachina/rules_bio/commit/a0c654e)) |
+| `FastqInfo` | Provider carrying reads, sample and platform | merged ([6fca042](https://github.com/TraceMachina/rules_bio/commit/6fca042)) |
+| `golden_output_test` | Compares an output file to an expected file | merged ([b2402ff](https://github.com/TraceMachina/rules_bio/commit/b2402ff)) |
+| `ClassificationInfo` | Provider carrying per-read taxonomic assignments | merged ([#11](https://github.com/TraceMachina/rules_bio/pull/11)) |
+| `TaxonomyDbInfo` | Provider carrying a pinned 16S reference database | merged ([#12](https://github.com/TraceMachina/rules_bio/pull/12)) |
+| `taxonomy_db` | Wraps a reference FASTA and taxonomy table into `TaxonomyDbInfo` | merged ([#12](https://github.com/TraceMachina/rules_bio/pull/12)) |
+| `trim_reads` | Primer, quality and length trimming | merged ([#16](https://github.com/TraceMachina/rules_bio/pull/16)) |
 | `classify_16s` | Taxonomic classification of 16S reads | planned |
 | `abundance_table` | Per-sample taxon abundance table | planned |
 | `microbiome_16s_pipeline` | Macro wiring QC, trimming, classification and abundance for many samples | planned |
