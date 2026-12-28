@@ -1,0 +1,9 @@
+read_id	taxon	rank	confidence
+skin_sa1	Bacteria;Bacillota;Bacilli;Bacillales;Staphylococcaceae;Staphylococcus;Staphylococcus aureus	species	0.99
+skin_sa2	Bacteria;Bacillota;Bacilli;Bacillales;Staphylococcaceae;Staphylococcus;Staphylococcus aureus	species	0.99
+skin_sa3	Bacteria;Bacillota;Bacilli;Bacillales;Staphylococcaceae;Staphylococcus;Staphylococcus aureus	species	0.99
+skin_ec1	Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia;Escherichia coli	species	0.97
+skin_staph_family	Bacteria;Bacillota;Bacilli;Bacillales;Staphylococcaceae	family	0.91
+skin_unclassified1	unclassified	unclassified	0
+skin_unclassified2	unclassified	unclassified	0
+skin_unclassified3	unclassified	unclassified	0
