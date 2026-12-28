@@ -367,8 +367,8 @@ classify_16s(
 How a read is classified:
 
 1. **Align.** minimap2 from the toolchain aligns every read to the
-   database with base-level alignment (`-c`), keeping secondary hits
-   (`-N 50`). The preset follows `FastqInfo.platform`: `-x sr` for
+   database with base-level alignment (`-c`), keeping up to
+   `max_secondary` secondary hits (`-N 500` by default). The preset follows `FastqInfo.platform`: `-x sr` for
    Illumina, `-x map-ont` for Nanopore.
 2. **Filter.** Hits must reach `min_identity` (matching bases over the
    alignment length) and `min_coverage` (fraction of the read aligned).
@@ -378,6 +378,11 @@ How a read is classified:
    related species. When several references share the best alignment
    score, the read gets the **lowest common ancestor** of their lineages,
    e.g. the genus instead of an arbitrary species.
+4. **Guard against cut-off ties.** minimap2 reports at most
+   `max_secondary` secondary hits per read. A read that reaches that cap
+   may have lost references tied with its best hit, so the tie in step 3
+   may be incomplete. Such a read is never called at species: its taxon
+   stops at genus. See [Reads that reach the cap](#reads-that-reach-the-cap).
 
 Reads with no qualifying hit are reported as `unclassified`. The output
 `<name>_assignments.tsv` is in the `ClassificationInfo` format, with
@@ -389,9 +394,10 @@ output group.
 |---|---|---|
 | `min_identity` | `"0.97"` Illumina, `"0.90"` Nanopore | Minimum alignment identity, 0 to 1 |
 | `min_coverage` | `"0.8"` | Minimum fraction of the read that must align, 0 to 1 |
+| `max_secondary` | `500` | Most secondary alignments minimap2 keeps per read (its `-N`) |
 
-Both are strings because Bazel has no float attribute type. They are
-checked at analysis time.
+The first two are strings because Bazel has no float attribute type.
+They are checked at analysis time.
 
 Ranks come from position in the lineage: `domain`, `phylum`, `class`,
 `order`, `family`, `genus`, `species`. Lineages deeper than seven levels,
@@ -401,6 +407,54 @@ such as some eukaryotes in SILVA, report their deepest levels as
 Alignment and assignment are separate actions. Changing only the taxonomy
 file re-runs just the assignment step. Changing the reference sequences
 re-runs alignment too. QC and trimming are untouched either way.
+
+#### Reads that reach the cap
+
+Reference databases hold many identical 16S sequences, often from
+different species. If a read ties more references than minimap2 reports,
+the ones left out are not seen, and the ones that remain can all belong
+to one species by chance. Without a guard the read would then be called
+at species when only the genus is known.
+
+So a read that reaches the cap is held at genus, and the assignment step
+prints how many reads that affected:
+
+```
+classify_16s: 1 classified read(s) reached the cap of 500 secondary alignments,
+so their tied references may be incomplete. 1 of them would have been called
+at species and are reported at genus instead. Raise max_secondary to resolve them.
+```
+
+Two things to know:
+
+- **The genus is not guaranteed either.** It is the lowest common
+  ancestor of the references that were reported. Left-out references
+  could in principle belong to another genus. Raise `max_secondary` if
+  the message appears for many reads.
+- **Reaching the cap is detected from a second minimap2 run.** minimap2
+  applies the cap to candidate chains, before base-level alignment, and
+  afterwards drops aligned hits that score too low. A read can therefore
+  lose candidates to the cap and still show fewer than `max_secondary`
+  secondaries in its alignments. `classify_16s` runs the same mapping
+  once more without `-c` (action `Minimap2Chain`), which writes the
+  chains as the cap left them, and treats a read as capped if either
+  output has `max_secondary` secondary records for it. The extra run
+  skips base-level alignment but loads or builds the index again.
+
+On the Nanopore run SRR37290071 against SILVA 138.2 NR99, one of 239
+aligned reads reached the default cap of 500. With `max_secondary = 50`,
+18 reads reached it, and counting secondaries in the alignments alone
+would have found only 11 of them. Alignment took the same time at either
+setting.
+
+Illumina reads reach the cap far more often, because short accurate reads
+tie many more references. On forward reads of SRR12538887 (MiSeq V3-V4,
+ZymoBIOMICS mock community, 5,136 reads), 1,316 reads reached the default
+cap of 500, and it took a cap of 5,000 to bring that down to 7. Alignment
+took 2.8 s, 6.4 s and 16.4 s at caps of 50, 500 and 5,000, and the
+alignment file grew from 29 MB to 608 MB. Those figures leave out 899
+reads that minimap2's `-x sr` preset did not align at all, mostly
+*Escherichia* and *Salmonella*, which tie the most references.
 
 If the `TaxonomyDbInfo` has a prebuilt `index` (`.mmi`), minimap2 uses
 it. Otherwise it indexes `sequences` in memory on each run. For SILVA
@@ -587,7 +641,11 @@ trimming outputs were built from the known inserts, not from the
 trimmer's own output. `classify_16s` is checked against a synthetic
 database with near-identical species, references tied on identical
 sequences, and reads that fail on identity, on coverage, or align
-nowhere.
+nowhere. A second database holds more identical references than minimap2
+reports per read, to check that such reads stop at genus
+(`tests/make_classify_ties_fixtures.py` writes those fixtures and their
+expected output from the known layout). Detection of the cap itself is
+checked on hand-written PAF files.
 
 ## License
 

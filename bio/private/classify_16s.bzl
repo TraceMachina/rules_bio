@@ -34,45 +34,63 @@ def _classify_16s_impl(ctx):
 
     # 1. Align. This is the expensive step, kept as its own action so its
     # output is cached separately from the cheap assignment step.
-    paf = ctx.actions.declare_file(ctx.label.name + ".paf")
     reference = db.index if db.index else db.sequences
-    align = ctx.actions.args()
-    align.add_all([
-        "-x",
-        defaults.preset,
-        "-c",  # base-level alignment, so identity and AS are exact
-        "--secondary=yes",
-        "-N",
-        "50",  # keep enough secondaries to find tied references
-        "-t",
-        str(_THREADS),
-        "-o",
-        paf,
-        reference,
-        reads.reads,
-    ])
-    ctx.actions.run(
-        inputs = [reference, reads.reads],
-        outputs = [paf],
-        executable = minimap2.executable,
-        tools = [minimap2.files_to_run],
-        arguments = [align],
-        mnemonic = "Minimap2Align",
-        progress_message = "Aligning %s to %s %s" % (reads.sample, db.name, db.version),
-        resource_set = _resources,
-    )
+    max_secondary = ctx.attr.max_secondary
+    if max_secondary < 1:
+        fail("%s: max_secondary must be at least 1, got %d" % (ctx.label, max_secondary))
+
+    def minimap2_action(out, base_level, mnemonic, progress):
+        args = ctx.actions.args()
+        args.add_all(["-x", defaults.preset])
+        if base_level:
+            args.add("-c")  # base-level alignment, so identity and AS are exact
+        args.add_all([
+            "--secondary=yes",
+            "-N",
+            str(max_secondary),  # keep enough secondaries to find tied references
+            "-t",
+            str(_THREADS),
+            "-o",
+            out,
+            reference,
+            reads.reads,
+        ])
+        ctx.actions.run(
+            inputs = [reference, reads.reads],
+            outputs = [out],
+            executable = minimap2.executable,
+            tools = [minimap2.files_to_run],
+            arguments = [args],
+            mnemonic = mnemonic,
+            progress_message = "%s %s to %s %s" % (progress, reads.sample, db.name, db.version),
+            resource_set = _resources,
+        )
+
+    paf = ctx.actions.declare_file(ctx.label.name + ".paf")
+    minimap2_action(paf, True, "Minimap2Align", "Aligning")
+
+    # minimap2 applies the -N cap to chains, before base-level alignment,
+    # and then drops aligned hits that score too low. So a read can lose
+    # candidates to the cap and still show fewer than -N secondaries in the
+    # alignments above. Running the same mapping without -c writes the
+    # chains as they were right after the cap, which is the only place a
+    # reached cap can be seen reliably.
+    chains = ctx.actions.declare_file(ctx.label.name + "_chains.paf")
+    minimap2_action(chains, False, "Minimap2Chain", "Counting candidate references for")
 
     # 2. Assign taxa from the alignments.
     assignments = ctx.actions.declare_file(ctx.label.name + "_assignments.tsv")
     assign = ctx.actions.args()
     assign.add("--reads", reads.reads)
     assign.add("--paf", paf)
+    assign.add("--chains", chains)
+    assign.add("--max_secondary", str(max_secondary))
     assign.add("--taxonomy", db.taxonomy)
     assign.add("--output", assignments)
     assign.add("--min_identity", min_identity)
     assign.add("--min_coverage", min_coverage)
     ctx.actions.run(
-        inputs = [reads.reads, paf, db.taxonomy],
+        inputs = [reads.reads, paf, chains, db.taxonomy],
         outputs = [assignments],
         executable = ctx.executable._assign,
         arguments = [assign],
@@ -99,6 +117,10 @@ Reads are aligned with minimap2 from the toolchain (`-x sr` for Illumina,
 its best-scoring references that pass `min_identity` and `min_coverage`.
 Reads with no such hit are unclassified.
 
+minimap2 keeps at most `max_secondary` secondary alignments per read. A
+read that reaches that cap may have lost references tied with its best
+hit, so it is never called at species: its taxon stops at genus.
+
 The default output is `<name>_assignments.tsv` in the ClassificationInfo
 format. The raw PAF alignments are in the `alignments` output group.
 """,
@@ -119,6 +141,10 @@ format. The raw PAF alignments are in the `alignments` output group.
         "min_coverage": attr.string(
             default = "0.8",
             doc = "Minimum fraction of the read that must align, 0 to 1.",
+        ),
+        "max_secondary": attr.int(
+            default = 500,
+            doc = "Most secondary alignments minimap2 keeps per read (its -N). A read that reaches it may have lost tied references, so it is reported at genus at most. Raise it for databases with many identical sequences.",
         ),
         "_assign": attr.label(
             default = "//bio/private:classify_16s_tool",

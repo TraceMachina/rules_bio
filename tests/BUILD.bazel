@@ -229,3 +229,85 @@ golden_output_test(
     actual = ":classify_nanopore",
     expected = "expected_classify_nanopore.tsv",
 )
+
+# More identical references than minimap2 reports per read, here with a
+# cap of 50 secondary alignments. A read whose tied references may have been cut
+# off must stop at genus, however the reported ones agree. See
+# make_classify_ties_fixtures.py for how the fixtures and expected files
+# are derived.
+taxonomy_db(
+    name = "classify_ties_db",
+    sequences = "classify_ties_db.fasta",
+    taxonomy = "classify_ties_db_taxonomy.tsv",
+    version = "test-1",
+)
+
+fastq_qc(
+    name = "classify_ties_reads",
+    fastq = "classify_ties_reads.fastq",
+    platform = "illumina",
+)
+
+classify_16s(
+    name = "classify_ties_cap50",
+    src = ":classify_ties_reads",
+    database = ":classify_ties_db",
+    max_secondary = 50,
+)
+
+golden_output_test(
+    name = "classify_16s_truncated_ties_test",
+    actual = ":classify_ties_cap50",
+    expected = "expected_classify_ties_cap50.tsv",
+)
+
+classify_16s(
+    name = "classify_ties_cap100",
+    src = ":classify_ties_reads",
+    database = ":classify_ties_db",
+    max_secondary = 100,
+)
+
+golden_output_test(
+    name = "classify_16s_raised_cap_test",
+    actual = ":classify_ties_cap100",
+    expected = "expected_classify_ties_cap100.tsv",
+)
+
+# The cap is applied to chains, before base-level alignment, and aligned
+# hits that score too low are then dropped. So a read can lose tied
+# references to the cap while its alignments show fewer secondaries than
+# the cap. That is hard to stage with a real aligner on a tiny database,
+# so this runs the assignment step on hand-written PAF files with a cap
+# of 3 secondary records:
+#
+#   cap_in_chains_only      2 alignments, 3 secondary chains  -> genus
+#   cap_in_alignments_only  3 secondary alignments, 1 chain   -> genus
+#   below_cap               2 secondaries in both             -> species
+#   capped_two_species      capped, ties already span species -> genus
+#   capped_no_alignment     capped, nothing aligned           -> unclassified
+genrule(
+    name = "classify_cap",
+    srcs = [
+        "classify_cap_alignments.paf",
+        "classify_cap_chains.paf",
+        "classify_cap_reads.fastq",
+        "classify_cap_taxonomy.tsv",
+    ],
+    outs = ["classify_cap_assignments.tsv"],
+    cmd = """$(execpath //bio/private:classify_16s_tool) \\
+        --reads $(execpath classify_cap_reads.fastq) \\
+        --paf $(execpath classify_cap_alignments.paf) \\
+        --chains $(execpath classify_cap_chains.paf) \\
+        --max_secondary 3 \\
+        --taxonomy $(execpath classify_cap_taxonomy.tsv) \\
+        --min_identity 0.97 --min_coverage 0.8 \\
+        --output $@ 2> /dev/null""",
+    tools = ["//bio/private:classify_16s_tool"],
+)
+
+golden_output_test(
+    name = "classify_16s_cap_detection_test",
+    actual = ":classify_cap",
+    expected = "expected_classify_cap.tsv",
+)
