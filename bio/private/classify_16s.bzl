@@ -68,11 +68,13 @@ def _classify_16s_impl(ctx):
     assign.add("--reads", reads.reads)
     assign.add("--paf", paf)
     assign.add("--taxonomy", db.taxonomy)
+    if db.ranks:
+        assign.add("--ranks", db.ranks)
     assign.add("--output", assignments)
     assign.add("--min_identity", min_identity)
     assign.add("--min_coverage", min_coverage)
     ctx.actions.run(
-        inputs = [reads.reads, paf, db.taxonomy],
+        inputs = [reads.reads, paf, db.taxonomy] + ([db.ranks] if db.ranks else []),
         outputs = [assignments],
         executable = ctx.executable._assign,
         arguments = [assign],
@@ -87,6 +89,7 @@ def _classify_16s_impl(ctx):
             assignments = assignments,
             sample = reads.sample,
             database = "%s %s" % (db.name, db.version),
+            ranks = db.ranks,
         ),
     ]
 
@@ -98,6 +101,10 @@ Reads are aligned with minimap2 from the toolchain (`-x sr` for Illumina,
 `-x map-ont` for Nanopore). Each read gets the lowest common ancestor of
 its best-scoring references that pass `min_identity` and `min_coverage`.
 Reads with no such hit are unclassified.
+
+The rank of each call comes from the database's ranks file when it has
+one. Without one, lineages are read by position (domain to species) and a
+lineage deeper than seven levels fails the build.
 
 The default output is `<name>_assignments.tsv` in the ClassificationInfo
 format. The raw PAF alignments are in the `alignments` output group.

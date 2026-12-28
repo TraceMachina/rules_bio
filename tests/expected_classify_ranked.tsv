@@ -1,0 +1,8 @@
+read_id	taxon	rank	confidence
+seven_levels	Bacteria;Phylumb;Classb;Orderb;Familyb;Genusb;Genusb unus	species	1.0000
+three_levels	Eukaryota;Cladex;Shortus minimus	species	1.0000
+five_levels	Eukaryota;Phylumh;Classh;Genush;Genush globosa	species	1.0000
+ten_levels	Eukaryota;Cladey;Kingdomy;Phylumy;Classy;Subclassy;Ordery;Familyy;Genusy;Genusy longus	species	1.0000
+tie_at_subclass	Eukaryota;Cladey;Kingdomy;Phylumy;Classy;Subclassy	subclass	1.0000
+tie_at_genus	Eukaryota;Cladey;Kingdomy;Phylumy;Classy;Subclassy;Ordery;Familyy;Genusy	genus	1.0000
+random	unclassified	unclassified	0

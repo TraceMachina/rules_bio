@@ -10,3 +10,18 @@ TAACAGGAAGAAGCTTGCTTCTTTGCTGACGAGTGGCGGACGGGTGAGTAATGTCTGGGAAAC
 AGAGTTTGATCCTGGCTCAGGACGAACGCTGGCGGCGTGCCTAATACATGCAAGTCGAGCGG
 >AB000003.1.62
 AGAGTTTGATCATGGCTCAGGATGAACGCTGGCGGCGTGCCTAATACATGCAAGTCGAGCGA
+== ranks
+Bacteria	domain
+Bacteria;Pseudomonadota	phylum
+Bacteria;Pseudomonadota;Gammaproteobacteria	class
+Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales	order
+Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae	family
+Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia-Shigella	genus
+Bacteria;Bacillota	phylum
+Bacteria;Bacillota;Bacilli	class
+Bacteria;Bacillota;Bacilli;Bacillales	order
+Bacteria;Bacillota;Bacilli;Bacillales;Bacillaceae	family
+Bacteria;Bacillota;Bacilli;Bacillales;Bacillaceae;Bacillus	genus
+Bacteria;Bacillota;Bacilli;Staphylococcales	order
+Bacteria;Bacillota;Bacilli;Staphylococcales;Staphylococcaceae	family
+Bacteria;Bacillota;Bacilli;Staphylococcales;Staphylococcaceae;Staphylococcus	genus

@@ -15,6 +15,7 @@ TaxonomyDbInfo = provider(
         "name": "string: database name, e.g. 'silva'",
         "version": "string: database release, e.g. '138.1'",
         "index": "File or None: optional prebuilt minimap2 index (.mmi)",
+        "ranks": "File or None: TSV mapping each lineage prefix to its rank, e.g. 'Bacteria;Pseudomonadota<TAB>phylum'. None means lineages have at most seven levels, read by position",
     },
 )
 
@@ -31,8 +32,10 @@ row per input read, unclassified reads included:
 - `taxon`: semicolon-separated lineage, truncated at `rank`, in the same
   form as the `TaxonomyDbInfo` taxonomy file. `unclassified` when the
   read was not assigned.
-- `rank`: deepest rank assigned, one of `domain`, `phylum`, `class`,
-  `order`, `family`, `genus`, `species`, or `unclassified`.
+- `rank`: rank of `taxon`, or `unclassified`. Looked up in the
+  database's ranks file when it has one, so it can be any rank the
+  database uses, e.g. `subclass`. Otherwise one of `domain`, `phylum`,
+  `class`, `order`, `family`, `genus`, `species`, by position.
 - `confidence`: a number from 0 to 1. Its meaning depends on the
   classifier, e.g. alignment identity for minimap2. `0` for unclassified
   reads.
@@ -47,5 +50,6 @@ compare samples with a plain string equality check.
         "assignments": "File: TSV of read_id, taxon, rank, confidence",
         "sample": "string: sample name, carried forward from FastqInfo",
         "database": "string: '<name> <version>' of the TaxonomyDbInfo used, joined by one space, e.g. 'silva 138.2'",
+        "ranks": "File or None: the ranks file of the TaxonomyDbInfo used, so later steps can find a rank's level in a taxon",
     },
 )

@@ -3,3 +3,4 @@ version	test-1
 sequences	tests/mock_16s.fasta
 taxonomy	tests/mock_16s_taxonomy.tsv
 index	None
+ranks	None

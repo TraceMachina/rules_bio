@@ -48,6 +48,7 @@ golden_output_test(
 silva_taxonomy_db(
     name = "mock_silva",
     fasta = "mock_silva.fasta",
+    ranks = "mock_silva_ranks.txt",
     version = "test-1",
 )
 
@@ -301,5 +302,117 @@ classification_stub(
         ("genus", False),
         ("phylum", False),
         ("species", True),
+    ]
+]
+
+# Ranks from the database, not from lineage depth. The database mixes
+# lineages of 3, 5, 7 and 10 levels and has a ranks file. See
+# make_ranked_fixtures.py for the layout and how the expected file is
+# derived.
+taxonomy_db(
+    name = "ranked_db",
+    ranks = "ranked_db_ranks.tsv",
+    sequences = "ranked_db.fasta",
+    taxonomy = "ranked_db_taxonomy.tsv",
+    version = "test-1",
+)
+
+fastq_qc(
+    name = "ranked_reads",
+    fastq = "ranked_reads.fastq",
+    platform = "illumina",
+)
+
+classify_16s(
+    name = "classify_ranked",
+    src = ":ranked_reads",
+    database = ":ranked_db",
+)
+
+golden_output_test(
+    name = "classify_16s_ranks_test",
+    actual = ":classify_ranked",
+    expected = "expected_classify_ranked.tsv",
+)
+
+classification_dump(
+    name = "classify_ranked_info",
+    src = ":classify_ranked",
+)
+
+golden_output_test(
+    name = "classify_16s_ranks_provider_test",
+    actual = ":classify_ranked_info",
+    expected = "expected_classify_ranked_provider.txt",
+)
+
+# Two inputs the assignment step must refuse, not mislabel: a lineage deeper
+# than seven levels with no ranks file, and a ranks file that is missing a
+# level. Each genrule writes the error message the step exits with.
+[
+    (
+        genrule(
+            name = "rank_error_" + name,
+            srcs = [
+                "empty.paf",
+                "ranked_reads.fastq",
+                "rank_error_%s_taxonomy.tsv" % name,
+            ] + ranks,
+            outs = ["rank_error_%s.txt" % name],
+            cmd = """if $(execpath //bio/private:classify_16s_tool) \\
+        --reads $(execpath ranked_reads.fastq) \\
+        --paf $(execpath empty.paf) \\
+        --taxonomy $(execpath rank_error_{name}_taxonomy.tsv) {ranks} \\
+        --min_identity 0.97 --min_coverage 0.8 \\
+        --output /dev/null 2> $@; then echo "expected the assignment step to fail" > $@; fi""".format(
+                name = name,
+                ranks = " ".join(["--ranks $(execpath %s)" % r for r in ranks]),
+            ),
+            tools = ["//bio/private:classify_16s_tool"],
+        ),
+        golden_output_test(
+            name = "classify_16s_rank_error_%s_test" % name,
+            actual = ":rank_error_" + name,
+            expected = "expected_rank_error_%s.txt" % name,
+        ),
+    )
+    for name, ranks in [
+        ("deep", []),
+        ("missing", ["ranked_db_ranks.tsv"]),
+    ]
+]
+
+# abundance_table with a ranks file: rows are cut at the level that has the
+# requested rank, wherever it sits in the lineage. The sample holds
+#   2 reads of a five-level species with no family level,
+#   1 read resolved to a subclass (level 6 of a ten-level lineage),
+#   1 ten-level species and 1 read resolved to its genus (level 9),
+#   1 seven-level bacterium, 1 unclassified.
+# The expected tables were written by hand from that list.
+classification_stub(
+    name = "abundance_pond",
+    assignments = "abundance_pond.tsv",
+    database = "ranked_db test-1",
+    ranks = "ranked_db_ranks.tsv",
+    sample = "pond",
+)
+
+[
+    (
+        abundance_table(
+            name = "abundance_ranked_" + rank,
+            srcs = [":abundance_pond"],
+            rank = rank,
+        ),
+        golden_output_test(
+            name = "abundance_table_ranked_%s_test" % rank,
+            actual = ":abundance_ranked_" + rank,
+            expected = "expected_abundance_ranked_%s.tsv" % rank,
+        ),
+    )
+    for rank in [
+        "genus",
+        "family",
+        "phylum",
     ]
 ]
