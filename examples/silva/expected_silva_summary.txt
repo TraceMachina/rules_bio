@@ -1,0 +1,4 @@
+sequences	510495
+domain_Archaea	20389
+domain_Bacteria	431166
+domain_Eukaryota	58940
