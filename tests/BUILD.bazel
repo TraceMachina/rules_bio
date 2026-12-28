@@ -1,3 +1,4 @@
+load("@rules_python//python:defs.bzl", "py_binary")
 load("//bio:defs.bzl", "classify_16s", "fastq_qc", "golden_output_test", "taxonomy_db", "trim_reads")
 load(":classification_info_test.bzl", "classification_dump", "classification_stub")
 load(":provider_dump.bzl", "taxonomy_db_dump")
@@ -310,4 +311,51 @@ golden_output_test(
     name = "classify_16s_cap_detection_test",
     actual = ":classify_cap",
     expected = "expected_classify_cap.tsv",
+)
+
+# Illumina reads whose seeds occur in thousands of references. minimap2's
+# short-read preset ignores such seeds, so the read used to get no
+# alignment and come out unclassified. The database has 5,200 identical
+# references, too large to check in, so a genrule writes it. See
+# make_seed_limit_fixtures.py for the layout the expected file is derived
+# from.
+py_binary(
+    name = "make_seed_limit_fixtures",
+    srcs = ["make_seed_limit_fixtures.py"],
+)
+
+genrule(
+    name = "seed_limit_fixtures",
+    outs = [
+        "seed_limit_db.fasta",
+        "seed_limit_db_taxonomy.tsv",
+        "seed_limit_reads.fastq",
+    ],
+    cmd = "$(execpath :make_seed_limit_fixtures) $(OUTS)",
+    tools = [":make_seed_limit_fixtures"],
+)
+
+taxonomy_db(
+    name = "seed_limit_db",
+    sequences = "seed_limit_db.fasta",
+    taxonomy = "seed_limit_db_taxonomy.tsv",
+    version = "test-1",
+)
+
+fastq_qc(
+    name = "seed_limit_reads",
+    fastq = "seed_limit_reads.fastq",
+    platform = "illumina",
+)
+
+classify_16s(
+    name = "classify_seed_limit",
+    src = ":seed_limit_reads",
+    database = ":seed_limit_db",
+)
+
+golden_output_test(
+    name = "classify_16s_seed_limit_test",
+    actual = ":classify_seed_limit",
+    expected = "expected_classify_seed_limit.tsv",
 )
