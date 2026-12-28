@@ -1,3 +1,4 @@
 sample	tiny
 database	mock_16s test-1
 assignments	tests/mock_assignments.tsv
+ranks	None

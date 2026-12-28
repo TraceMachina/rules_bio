@@ -13,6 +13,7 @@ def _taxonomy_db_impl(ctx):
             name = ctx.attr.db_name or ctx.label.name,
             version = ctx.attr.version,
             index = index,
+            ranks = None,
         ),
     ]
 
@@ -32,6 +33,10 @@ taxonomy_db = rule(
         ),
         "db_name": attr.string(doc = "Database name, e.g. 'silva'. Defaults to the target name."),
         "version": attr.string(mandatory = True, doc = "Database release, e.g. '138.1'."),
+        "ranks": attr.label(
+            allow_single_file = [".tsv", ".txt"],
+            doc = "Optional tab-separated file: a lineage prefix, then its rank, e.g. `Bacteria;Pseudomonadota<TAB>phylum`. Needed when lineages are not exactly domain to species in seven levels.",
+        ),
         "index": attr.label(
             allow_single_file = [".mmi"],
             doc = "Optional prebuilt minimap2 index of `sequences`.",

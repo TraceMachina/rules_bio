@@ -1,0 +1,4 @@
+sample	ranked_reads
+database	ranked_db test-1
+assignments	tests/classify_ranked_assignments.tsv
+ranks	tests/ranked_db_ranks.tsv

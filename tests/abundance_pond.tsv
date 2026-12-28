@@ -1,0 +1,8 @@
+read_id	taxon	rank	confidence
+p1	Eukaryota;Phylumh;Classh;Genush;Genush globosa	species	1.0000
+p2	Eukaryota;Phylumh;Classh;Genush;Genush globosa	species	0.9900
+p3	Eukaryota;Cladey;Kingdomy;Phylumy;Classy;Subclassy	subclass	1.0000
+p4	Eukaryota;Cladey;Kingdomy;Phylumy;Classy;Subclassy;Ordery;Familyy;Genusy;Genusy longus	species	1.0000
+p5	Eukaryota;Cladey;Kingdomy;Phylumy;Classy;Subclassy;Ordery;Familyy;Genusy	genus	1.0000
+p6	Bacteria;Phylumb;Classb;Orderb;Familyb;Genusb;Genusb unus	species	0.9800
+p7	unclassified	unclassified	0

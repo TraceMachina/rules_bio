@@ -21,6 +21,7 @@ def _silva_taxonomy_db_impl(ctx):
             name = "silva",
             version = ctx.attr.version,
             index = None,
+            ranks = None,
         ),
     ]
 
@@ -36,6 +37,10 @@ taxonomy TSV, which is the layout TaxonomyDbInfo expects.""",
             allow_single_file = [".fasta", ".fa", ".fasta.gz", ".fa.gz"],
             mandatory = True,
             doc = "A SILVA `*_tax_silva.fasta(.gz)` export.",
+        ),
+        "ranks": attr.label(
+            allow_single_file = [".txt", ".txt.gz"],
+            doc = "SILVA's rank table for the same release, `tax_slv_ssu_<version>.txt(.gz)`. Without it, lineages deeper than seven levels cannot be classified.",
         ),
         "version": attr.string(mandatory = True, doc = "SILVA release, e.g. '138.2'."),
         "_tool": attr.label(

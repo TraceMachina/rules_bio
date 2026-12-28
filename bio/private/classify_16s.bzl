@@ -87,6 +87,7 @@ def _classify_16s_impl(ctx):
             assignments = assignments,
             sample = reads.sample,
             database = "%s %s" % (db.name, db.version),
+            ranks = None,
         ),
     ]
 

@@ -1,0 +1,1 @@
+tests/rank_error_missing_taxonomy.tsv:2: no rank for "Bacteria;Phylumb;Mystery" in tests/ranked_db_ranks.tsv. Every level above the last one needs a rank.

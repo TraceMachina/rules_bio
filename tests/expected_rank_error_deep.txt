@@ -1,0 +1,1 @@
+tests/rank_error_deep_taxonomy.tsv:2: lineage of deep_1 has 8 levels. Without a ranks file a lineage can have at most 7 (domain, phylum, class, order, family, genus, species). Give the database a ranks file.

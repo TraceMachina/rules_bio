@@ -15,6 +15,7 @@ TaxonomyDbInfo = provider(
         "name": "string: database name, e.g. 'silva'",
         "version": "string: database release, e.g. '138.1'",
         "index": "File or None: optional prebuilt minimap2 index (.mmi)",
+        "ranks": "File or None: TSV mapping each lineage prefix to its rank, e.g. 'Bacteria;Pseudomonadota<TAB>phylum'. None means lineages have at most seven levels, read by position",
     },
 )
 
@@ -47,5 +48,6 @@ compare samples with a plain string equality check.
         "assignments": "File: TSV of read_id, taxon, rank, confidence",
         "sample": "string: sample name, carried forward from FastqInfo",
         "database": "string: '<name> <version>' of the TaxonomyDbInfo used, joined by one space, e.g. 'silva 138.2'",
+        "ranks": "File or None: the ranks file of the TaxonomyDbInfo used, so later steps can find a rank's level in a taxon",
     },
 )
