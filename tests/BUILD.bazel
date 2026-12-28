@@ -229,3 +229,33 @@ golden_output_test(
     actual = ":classify_nanopore",
     expected = "expected_classify_nanopore.tsv",
 )
+
+# More identical references than minimap2 reports per read (50 secondary
+# alignments by default). A read whose tied references may have been cut
+# off must stop at genus, however the reported ones agree. See
+# make_classify_ties_fixtures.py for how the fixtures and expected files
+# are derived.
+taxonomy_db(
+    name = "classify_ties_db",
+    sequences = "classify_ties_db.fasta",
+    taxonomy = "classify_ties_db_taxonomy.tsv",
+    version = "test-1",
+)
+
+fastq_qc(
+    name = "classify_ties_reads",
+    fastq = "classify_ties_reads.fastq",
+    platform = "illumina",
+)
+
+classify_16s(
+    name = "classify_ties_default",
+    src = ":classify_ties_reads",
+    database = ":classify_ties_db",
+)
+
+golden_output_test(
+    name = "classify_16s_truncated_ties_test",
+    actual = ":classify_ties_default",
+    expected = "expected_classify_ties_default.tsv",
+)

@@ -1,0 +1,12 @@
+read_id	taxon	rank	confidence
+mixed_000	Bacteria;Phylumt;Classt;Ordert;Familyt;Genust	genus	1.0000
+mixed_014	Bacteria;Phylumt;Classt;Ordert;Familyt;Genust	genus	1.0000
+mixed_028	Bacteria;Phylumt;Classt;Ordert;Familyt;Genust	genus	1.0000
+mixed_042	Bacteria;Phylumt;Classt;Ordert;Familyt;Genust	genus	1.0000
+mixed_056	Bacteria;Phylumt;Classt;Ordert;Familyt;Genust	genus	1.0000
+mixed_070	Bacteria;Phylumt;Classt;Ordert;Familyt;Genust	genus	1.0000
+same_000	Bacteria;Phylumt;Classt;Ordert;Familyt;Genusu;Genusu gamma	species	1.0000
+same_035	Bacteria;Phylumt;Classt;Ordert;Familyt;Genusu;Genusu gamma	species	1.0000
+same_070	Bacteria;Phylumt;Classt;Ordert;Familyt;Genusu;Genusu gamma	species	1.0000
+solo_000	Bacteria;Phylumt;Classt;Ordert;Familyt;Genusv;Genusv delta	species	1.0000
+solo_070	Bacteria;Phylumt;Classt;Ordert;Familyt;Genusv;Genusv delta	species	1.0000
