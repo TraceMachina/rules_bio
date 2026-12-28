@@ -452,7 +452,9 @@ tie many more references. On forward reads of SRR12538887 (MiSeq V3-V4,
 ZymoBIOMICS mock community, 5,136 reads), 1,316 reads reached the default
 cap of 500, and it took a cap of 5,000 to bring that down to 7. Alignment
 took 2.8 s, 6.4 s and 16.4 s at caps of 50, 500 and 5,000, and the
-alignment file grew from 29 MB to 608 MB.
+alignment file grew from 29 MB to 608 MB. Those figures leave out 899
+reads that minimap2's `-x sr` preset did not align at all, mostly
+*Escherichia* and *Salmonella*, which tie the most references.
 
 If the `TaxonomyDbInfo` has a prebuilt `index` (`.mmi`), minimap2 uses
 it. Otherwise it indexes `sequences` in memory on each run. For SILVA
