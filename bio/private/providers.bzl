@@ -32,8 +32,10 @@ row per input read, unclassified reads included:
 - `taxon`: semicolon-separated lineage, truncated at `rank`, in the same
   form as the `TaxonomyDbInfo` taxonomy file. `unclassified` when the
   read was not assigned.
-- `rank`: deepest rank assigned, one of `domain`, `phylum`, `class`,
-  `order`, `family`, `genus`, `species`, or `unclassified`.
+- `rank`: rank of `taxon`, or `unclassified`. Looked up in the
+  database's ranks file when it has one, so it can be any rank the
+  database uses, e.g. `subclass`. Otherwise one of `domain`, `phylum`,
+  `class`, `order`, `family`, `genus`, `species`, by position.
 - `confidence`: a number from 0 to 1. Its meaning depends on the
   classifier, e.g. alignment identity for minimap2. `0` for unclassified
   reads.

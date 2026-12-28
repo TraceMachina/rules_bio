@@ -27,16 +27,25 @@ def _abundance_table_impl(ctx):
             ))
         seen[info.sample] = str(src.label)
 
+    # The databases match, so the ranks files do too. Anything else means a
+    # rule built ClassificationInfo by hand and left ranks off some inputs.
+    ranked = [str(src.label) for src, info in zip(ctx.attr.srcs, infos) if info.ranks]
+    if ranked and len(ranked) != len(infos):
+        fail("%s: only some srcs carry a ranks file (%s). All of them must, or none." % (ctx.label, ", ".join(ranked)))
+    ranks = infos[0].ranks
+
     out = ctx.actions.declare_file(ctx.label.name + ".tsv")
     args = ctx.actions.args()
     args.add("--rank", ctx.attr.rank)
     if ctx.attr.relative:
         args.add("--relative")
     args.add("--output", out)
+    if ranks:
+        args.add("--ranks", ranks)
     for info in infos:
         args.add_all("--sample", [info.sample, info.assignments])
     ctx.actions.run(
-        inputs = [info.assignments for info in infos],
+        inputs = [info.assignments for info in infos] + ([ranks] if ranks else []),
         outputs = [out],
         executable = ctx.executable._tool,
         arguments = [args],
@@ -54,6 +63,9 @@ Writes `<name>.tsv`: a `taxon` column, then one column per sample in
 Rows are lineages cut to `rank`, plus `unclassified`, plus
 `<lineage>;unresolved` rows for reads classified only above `rank`, so
 each column sums to the sample's read count.
+
+When the inputs carry a ranks file, a lineage is cut at the level that
+has that rank, wherever it sits. Otherwise it is cut by position.
 
 Fails at analysis time if `srcs` were classified against different
 databases, or if two inputs share a sample name.""",

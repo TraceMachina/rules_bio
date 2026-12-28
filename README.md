@@ -225,6 +225,7 @@ A provider carrying the taxonomic assignment of every read in one sample.
 | `assignments` | `File` | TSV of per-read assignments, format below |
 | `sample` | `string` | Sample name, carried forward from `FastqInfo` |
 | `database` | `string` | The reference used, as `"<name> <version>"`, e.g. `"silva 138.2"` |
+| `ranks` | `File` or `None` | The ranks file of the `TaxonomyDbInfo` used, passed through so `abundance_table` can find a rank's level in a taxon |
 
 Recording the database lets `abundance_table` refuse to merge samples
 that were classified against different references.
@@ -250,7 +251,7 @@ read3	unclassified	unclassified	0
 |---|---|
 | `read_id` | FASTQ read name, without the leading `@` and anything after the first whitespace |
 | `taxon` | Semicolon-separated lineage, truncated at `rank`, or `unclassified` |
-| `rank` | Deepest rank assigned: `domain`, `phylum`, `class`, `order`, `family`, `genus`, `species`, or `unclassified` |
+| `rank` | Rank of the taxon, or `unclassified`. One of `domain`, `phylum`, `class`, `order`, `family`, `genus`, `species` for a database without a ranks file. With one, any rank the database uses, e.g. `subclass` or `major_clade` |
 | `confidence` | 0 to 1. Meaning depends on the classifier, e.g. alignment identity for minimap2. `0` for unclassified reads |
 
 ### `TaxonomyDbInfo` and `taxonomy_db`
@@ -266,6 +267,7 @@ change.
 | `name` | `string` | Database name, e.g. `"silva"` |
 | `version` | `string` | Release, e.g. `"138.1"` |
 | `index` | `File` or `None` | Optional prebuilt minimap2 index (`.mmi`) |
+| `ranks` | `File` or `None` | Optional TSV giving the rank of each lineage prefix. See [Ranks](#ranks) |
 
 `taxonomy_db` builds one from files you already have:
 
@@ -286,6 +288,51 @@ The taxonomy file has one line per reference sequence:
 ecoli_1	Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;Enterobacteriaceae;Escherichia;Escherichia coli
 ```
 
+#### Ranks
+
+A lineage is a list of names. Which name is the phylum or the genus is
+not always a matter of counting. In SILVA 138.2 every bacterial and
+archaeal lineage has seven levels, domain to species, but eukaryotic
+lineages have from 3 to 20:
+
+```
+Eukaryota;Haptophyta;Prymnesiophyceae;Phaeocystis;Phaeocystis globosa
+Eukaryota;Amorphea;Obazoa;Opisthokonta;Holozoa;Choanozoa;Metazoa;Animalia;...;Mammalia;Rattus norvegicus
+```
+
+Counting would call the first one a family and file the second under
+`Metazoa` as its species. So a database can carry a ranks file, one line
+per lineage prefix:
+
+```
+Eukaryota	domain
+Eukaryota;Haptophyta	kingdom
+Eukaryota;Haptophyta;Prymnesiophyceae	phylum
+Eukaryota;Haptophyta;Prymnesiophyceae;Phaeocystis	genus
+```
+
+```python
+taxonomy_db(
+    name = "my_db",
+    sequences = "my_db.fasta",
+    taxonomy = "my_db_taxonomy.tsv",
+    ranks = "my_db_ranks.tsv",
+    version = "1",
+)
+```
+
+- Every level above the last one in a lineage must be in the file. The
+  last level is the reference's organism name. If it is not in the file
+  it is reported as `species`.
+- Rank names are the database's own. `abundance_table` collapses to the
+  seven standard ones and passes over the rest.
+- **Without a ranks file**, lineages are read by position, domain to
+  species, and may have fewer than seven levels. A lineage deeper than
+  seven fails the build with its file and line, because its ranks cannot
+  be known. It is never mislabelled.
+
+`silva_db` supplies the ranks file for SILVA.
+
 ### `silva_db`: pinned SILVA releases
 
 [SILVA](https://www.arb-silva.de/) is the most widely used 16S reference
@@ -303,16 +350,22 @@ silva_db(
     name = "silva",
     version = "138.2",
     sha256 = "c779f51f1c605377f23d240005cbdd96068a77fdf85117f15d9f598b138a2072",
+    taxonomy_sha256 = "847c794b0a3a5f4e66ca09682f349d28e96e44e5069a29bb4f358ae804169d42",
 )
 ```
+
+It downloads two files: the sequences, about 200 MB, and SILVA's rank
+table for the release, about 200 KB. Each has its own hash.
 
 Then pass `@silva//:138.2` anywhere a `TaxonomyDbInfo` is expected.
 
 SILVA's FASTA puts each sequence's lineage in its header and stores RNA
 bases (`U`). A build action, `silva_taxonomy_db`, splits the download
 into an ID-only, DNA FASTA (`sequences.fasta.gz`) and a `taxonomy.tsv`,
-the layout `TaxonomyDbInfo` expects. It is an ordinary cached action, so
-it runs once per release.
+the layout `TaxonomyDbInfo` expects. It also turns SILVA's rank table
+into the `ranks` file, and fails if any lineage has a level the table
+does not cover. It is an ordinary cached action, so it runs once per
+release.
 
 #### Pinning a different release
 
@@ -323,9 +376,13 @@ it runs once per release.
 2. Download it once and compare it with the `.md5` file published next to
    it.
 3. Record the hash from `shasum -a 256` as `sha256` and set `version`.
+4. Do the same for the rank table,
+   `.../release_<X_Y>/Exports/taxonomy/tax_slv_ssu_<X.Y>.txt.gz`, and
+   record its hash as `taxonomy_sha256`.
 
 If a release uses a different file name, or you want the full SSURef
-export instead of NR99, pass `urls` explicitly. A wrong or stale hash
+export instead of NR99, pass `urls` explicitly, and `taxonomy_urls` for
+the rank table. A wrong or stale hash
 fails the fetch, so a silently re-published file is caught.
 
 `silva_taxonomy_db` can also be used directly on a SILVA export you
@@ -337,6 +394,7 @@ load("@rules_bio//bio:defs.bzl", "silva_taxonomy_db")
 silva_taxonomy_db(
     name = "silva",
     fasta = "SILVA_138.2_SSURef_NR99_tax_silva.fasta.gz",
+    ranks = "tax_slv_ssu_138.2.txt.gz",   # optional, but eukaryotes need it
     version = "138.2",
 )
 ```
@@ -450,10 +508,11 @@ output group.
 Both are strings because Bazel has no float attribute type. They are
 checked at analysis time.
 
-Ranks come from position in the lineage: `domain`, `phylum`, `class`,
-`order`, `family`, `genus`, `species`. Lineages deeper than seven levels,
-such as some eukaryotes in SILVA, report their deepest levels as
-`species`.
+The rank of each call comes from the database's [ranks file](#ranks)
+when it has one, as `@silva` targets do. A read tied between two orders
+of one subclass is reported as `subclass`, whatever its depth. Without a
+ranks file, rank follows position in the lineage, and a lineage deeper
+than seven levels fails the build.
 
 Alignment and assignment are separate actions. Changing only the taxonomy
 file re-runs just the assignment step. Changing the reference sequences
@@ -506,6 +565,15 @@ unclassified                                                1    3
 
 Rows are sorted by total count across samples, then by name, with
 `unclassified` last.
+
+When the inputs come from a database with a [ranks file](#ranks), a
+lineage is cut at the level that has the requested rank, wherever it
+sits. A phylum table puts a rat read under `...;Chordata;Vertebrata`,
+its phylum in SILVA and the thirteenth level of its lineage. Some
+lineages have no level of the requested rank, e.g. a genus filed straight
+under a class in a family table. Those are cut just above their first
+deeper level and also end in `;unresolved`. Without a ranks file,
+lineages are cut by position.
 
 `abundance_table` fails at analysis time, before anything runs, if:
 
@@ -704,7 +772,12 @@ database with near-identical species, references tied on identical
 sequences, and reads that fail on identity, on coverage, or align
 nowhere. `abundance_table` is checked on two mock samples
 with known compositions, at species, genus and phylum rank and as
-proportions, against tables written by hand. None of these tests
+proportions, against tables written by hand. Ranks are checked on a
+database with lineages of 3, 5, 7 and 10 levels and a ranks file
+(`tests/make_ranked_fixtures.py`): `classify_16s` must report the
+database's rank, not the depth, and `abundance_table` must cut at the
+right level. Two more tests check the errors for a deep lineage with no
+ranks file and for a ranks file with a missing level. None of these tests
 need the network.
 
 `examples/silva` fetches the real SILVA 138.2 database (about 200 MB) and

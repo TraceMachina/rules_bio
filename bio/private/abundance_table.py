@@ -11,6 +11,14 @@ confidence). Every read is counted once, in one row:
   These reads are real and placed, just not to the rank asked for, so
   they are kept rather than dropped or folded into `unclassified`.
 
+With --ranks, a TSV of lineage prefix to rank, "the requested rank" is the
+level the database gives that rank, wherever it sits in the lineage.
+Lineages are not all seven levels deep, so it cannot be found by
+counting. A lineage with no level of that rank, such as a genus filed
+straight under a class in a family table, is cut just above its first
+deeper level and also ends in `;unresolved`. Without --ranks, lineages
+are cut by position.
+
 So each column sums to the sample's read count, or to 1 with --relative.
 Rows are sorted by total count across samples, most abundant first, then
 by name, with `unclassified` last.
@@ -22,7 +30,41 @@ RANKS = ["domain", "phylum", "class", "order", "family", "genus", "species"]
 HEADER = ["read_id", "taxon", "rank", "confidence"]
 
 
-def count(path, depth):
+def read_ranks(path):
+    ranks = {}
+    with open(path, encoding="utf-8") as f:
+        for lineno, line in enumerate(f, 1):
+            line = line.rstrip("\r\n")
+            if not line:
+                continue
+            prefix, sep, rank = line.partition("\t")
+            if not sep or not prefix or not rank:
+                raise SystemExit(f"{path}:{lineno}: expected 'lineage prefix<TAB>rank'")
+            ranks[prefix] = rank
+    return ranks
+
+
+def ranked_row(levels, own_rank, wanted, ranks, where):
+    """Cuts a lineage at the level whose rank is `wanted`.
+
+    `own_rank` is the rank of the whole lineage, from the assignments
+    file. The levels above it are looked up in `ranks`.
+    """
+    for depth in range(1, len(levels) + 1):
+        prefix = ";".join(levels[:depth])
+        rank = own_rank if depth == len(levels) else ranks.get(prefix)
+        if rank is None:
+            raise SystemExit(f'{where}: no rank for "{prefix}" in the ranks file')
+        if rank == wanted:
+            return prefix
+        if rank in RANKS and RANKS.index(rank) > RANKS.index(wanted):
+            # Already past the wanted rank without meeting it.
+            return ";".join(levels[:depth - 1] + ["unresolved"])
+    return ";".join(levels + ["unresolved"])
+
+
+def count(path, wanted, ranks):
+    depth = RANKS.index(wanted) + 1
     counts = {}
     with open(path, encoding="utf-8") as f:
         header = f.readline().rstrip("\r\n").split("\t")
@@ -38,6 +80,8 @@ def count(path, depth):
             taxon, rank = cols[1], cols[2]
             if rank == "unclassified":
                 row = "unclassified"
+            elif ranks is not None:
+                row = ranked_row(taxon.split(";"), rank, wanted, ranks, f"{path}:{lineno}")
             else:
                 levels = taxon.split(";")
                 row = ";".join(levels[:depth]) if len(levels) >= depth else taxon + ";unresolved"
@@ -50,12 +94,13 @@ def main():
     ap.add_argument("--rank", choices=RANKS, required=True)
     ap.add_argument("--relative", action="store_true")
     ap.add_argument("--output", required=True)
+    ap.add_argument("--ranks", help="TSV of lineage prefix to rank; without it lineages are cut by position")
     ap.add_argument("--sample", nargs=2, action="append", metavar=("NAME", "ASSIGNMENTS"), required=True)
     args = ap.parse_args()
 
-    depth = RANKS.index(args.rank) + 1
+    ranks = read_ranks(args.ranks) if args.ranks else None
     names = [name for name, _ in args.sample]
-    tables = [count(path, depth) for _, path in args.sample]
+    tables = [count(path, args.rank, ranks) for _, path in args.sample]
     totals = [sum(t.values()) for t in tables]
 
     rows = set().union(*tables)

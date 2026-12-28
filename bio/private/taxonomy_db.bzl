@@ -4,7 +4,8 @@ def _taxonomy_db_impl(ctx):
     if not ctx.attr.version or [c for c in ctx.attr.version.elems() if c in " \t\n"]:
         fail("%s: version must be non-empty and contain no whitespace, got %r" % (ctx.label, ctx.attr.version))
     index = ctx.file.index
-    files = [ctx.file.sequences, ctx.file.taxonomy] + ([index] if index else [])
+    ranks = ctx.file.ranks
+    files = [ctx.file.sequences, ctx.file.taxonomy] + ([index] if index else []) + ([ranks] if ranks else [])
     return [
         DefaultInfo(files = depset(files)),
         TaxonomyDbInfo(
@@ -13,7 +14,7 @@ def _taxonomy_db_impl(ctx):
             name = ctx.attr.db_name or ctx.label.name,
             version = ctx.attr.version,
             index = index,
-            ranks = None,
+            ranks = ranks,
         ),
     ]
 

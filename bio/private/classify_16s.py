@@ -10,8 +10,14 @@ For each read in the FASTQ, in input order:
    (AS tag). 16S references are often identical or nearly so across
    species, so ties are common.
 3. Assign the lowest common ancestor of the tied references' lineages.
-   Its depth gives the rank: domain, phylum, class, order, family,
-   genus, species (deeper levels count as species).
+
+The rank of that ancestor comes from the database, not from how deep it
+is. With --ranks, a TSV of lineage prefix to rank, the ancestor's rank is
+looked up there. The last level of a reference's lineage is its organism
+name, which the ranks file does not list, and is reported as `species`.
+Without --ranks, lineages are read by position: domain, phylum, class,
+order, family, genus, species. A lineage deeper than that is refused,
+because its ranks cannot be known.
 
 Reads with no qualifying alignment, or whose tied hits share no lineage
 at all, are unclassified. Output follows ClassificationInfo's assignments
@@ -37,8 +43,25 @@ def read_ids(path):
                 yield fields[0] if fields else ""
 
 
-def read_taxonomy(path):
+def read_ranks(path):
+    """Returns {lineage prefix: rank} from a 'prefix<TAB>rank' file."""
+    ranks = {}
+    with open(path, encoding="utf-8") as f:
+        for lineno, line in enumerate(f, 1):
+            line = line.rstrip("\r\n")
+            if not line:
+                continue
+            prefix, sep, rank = line.partition("\t")
+            if not sep or not prefix or not rank:
+                raise SystemExit(f"{path}:{lineno}: expected 'lineage prefix<TAB>rank'")
+            ranks[";".join(t.strip() for t in prefix.split(";") if t.strip())] = rank.strip()
+    return ranks
+
+
+def read_taxonomy(path, ranks, ranks_path):
+    """Returns {sequence id: [levels]}, refusing lineages whose ranks are unknown."""
     lineages = {}
+    known = set()  # parent prefixes already checked against the ranks file
     with open(path, encoding="utf-8") as f:
         for lineno, line in enumerate(f, 1):
             line = line.rstrip("\r\n")
@@ -47,8 +70,37 @@ def read_taxonomy(path):
             seq_id, sep, lineage = line.partition("\t")
             if not sep:
                 raise SystemExit(f"{path}:{lineno}: expected 'id<TAB>lineage'")
-            lineages[seq_id] = [t.strip() for t in lineage.split(";") if t.strip()]
+            levels = [t.strip() for t in lineage.split(";") if t.strip()]
+            if ranks is None:
+                if len(levels) > len(RANKS):
+                    raise SystemExit(
+                        f"{path}:{lineno}: lineage of {seq_id} has {len(levels)} levels. Without a ranks "
+                        f"file a lineage can have at most {len(RANKS)} ({', '.join(RANKS)}). "
+                        "Give the database a ranks file."
+                    )
+            elif ";".join(levels[:-1]) not in known:
+                # Every level above the last must have a rank. The last is
+                # the organism name, which ranks files do not list.
+                for depth in range(1, len(levels)):
+                    prefix = ";".join(levels[:depth])
+                    if prefix not in ranks:
+                        raise SystemExit(
+                            f'{path}:{lineno}: no rank for "{prefix}" in {ranks_path}. '
+                            "Every level above the last one needs a rank."
+                        )
+                known.add(";".join(levels[:-1]))
+            lineages[seq_id] = levels
     return lineages
+
+
+def rank_of(levels, ranks):
+    """Rank of a lineage prefix. `levels` is never empty."""
+    if ranks is None:
+        return RANKS[len(levels) - 1]
+
+    # Prefixes above an organism name were all checked to be in the ranks
+    # file, so one that is missing is a reference's full lineage.
+    return ranks.get(";".join(levels), "species")
 
 
 def read_alignments(path, min_identity, min_coverage):
@@ -86,12 +138,14 @@ def main():
     ap.add_argument("--reads", required=True)
     ap.add_argument("--paf", required=True)
     ap.add_argument("--taxonomy", required=True)
+    ap.add_argument("--ranks", help="TSV of lineage prefix to rank; without it lineages are read by position")
     ap.add_argument("--output", required=True)
     ap.add_argument("--min_identity", type=float, required=True)
     ap.add_argument("--min_coverage", type=float, required=True)
     args = ap.parse_args()
 
-    lineages = read_taxonomy(args.taxonomy)
+    ranks = read_ranks(args.ranks) if args.ranks else None
+    lineages = read_taxonomy(args.taxonomy, ranks, args.ranks)
     hits = read_alignments(args.paf, args.min_identity, args.min_coverage)
 
     with open(args.output, "w", encoding="utf-8") as out:
@@ -108,7 +162,7 @@ def main():
                 common = lowest_common_ancestor([lineages[t] for _, t in tied])
                 if common:
                     taxon = ";".join(common)
-                    rank = RANKS[min(len(common), len(RANKS)) - 1]
+                    rank = rank_of(common, ranks)
                     confidence = f"{max(identity for identity, _ in tied):.4f}"
             out.write(f"{read_id}\t{taxon}\t{rank}\t{confidence}\n")
 
