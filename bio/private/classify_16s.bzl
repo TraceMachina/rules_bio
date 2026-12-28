@@ -7,9 +7,17 @@ _THREADS = 4
 # Per-platform settings. Illumina reads are short and accurate; Nanopore
 # reads are long and noisier, so they get minimap2's ONT preset and a lower
 # identity floor.
+#
+# minimap2 ignores seeds (minimizers) that occur in too many references.
+# The short-read preset fixes that limit at 1,000, with one retry at 5,000.
+# A reference database holds thousands of near-identical sequences for
+# well-studied organisms, so every seed of a read from one of them is over
+# the limit and the read gets no alignment at all. 10,000 recovers those
+# reads on SILVA at about twice the run time. The Nanopore preset works
+# its limit out from the index, so it is left alone (0).
 PLATFORM_DEFAULTS = {
-    "illumina": struct(preset = "sr", min_identity = "0.97"),
-    "nanopore": struct(preset = "map-ont", min_identity = "0.90"),
+    "illumina": struct(preset = "sr", min_identity = "0.97", max_seed_occurrences = 10000),
+    "nanopore": struct(preset = "map-ont", min_identity = "0.90", max_seed_occurrences = 0),
 }
 
 def _fraction(ctx, attr, value):
@@ -39,9 +47,17 @@ def _classify_16s_impl(ctx):
     if max_secondary < 1:
         fail("%s: max_secondary must be at least 1, got %d" % (ctx.label, max_secondary))
 
+    max_seed_occurrences = ctx.attr.max_seed_occurrences
+    if max_seed_occurrences < -1:
+        fail("%s: max_seed_occurrences must be -1 (platform default), 0 (minimap2's own limit) or positive, got %d" % (ctx.label, max_seed_occurrences))
+    if max_seed_occurrences == -1:
+        max_seed_occurrences = defaults.max_seed_occurrences
+
     def minimap2_action(out, base_level, mnemonic, progress):
         args = ctx.actions.args()
         args.add_all(["-x", defaults.preset])
+        if max_seed_occurrences:
+            args.add_all(["-f", str(max_seed_occurrences)])  # after -x, which sets its own
         if base_level:
             args.add("-c")  # base-level alignment, so identity and AS are exact
         args.add_all([
@@ -145,6 +161,10 @@ format. The raw PAF alignments are in the `alignments` output group.
         "max_secondary": attr.int(
             default = 500,
             doc = "Most secondary alignments minimap2 keeps per read (its -N). A read that reaches it may have lost tied references, so it is reported at genus at most. Raise it for databases with many identical sequences.",
+        ),
+        "max_seed_occurrences": attr.int(
+            default = -1,
+            doc = "Seeds found in more references than this are ignored by minimap2 (its -f). Too low, and reads from organisms with thousands of near-identical references get no alignment. Higher is slower. -1 picks the platform default: 10000 for Illumina, minimap2's own index-based limit for Nanopore. 0 always leaves it to minimap2.",
         ),
         "_assign": attr.label(
             default = "//bio/private:classify_16s_tool",

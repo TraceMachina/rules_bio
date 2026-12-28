@@ -395,6 +395,7 @@ output group.
 | `min_identity` | `"0.97"` Illumina, `"0.90"` Nanopore | Minimum alignment identity, 0 to 1 |
 | `min_coverage` | `"0.8"` | Minimum fraction of the read that must align, 0 to 1 |
 | `max_secondary` | `500` | Most secondary alignments minimap2 keeps per read (its `-N`) |
+| `max_seed_occurrences` | `10000` Illumina, minimap2's own Nanopore | Seeds found in more references than this are ignored (minimap2's `-f`). See [Reads from crowded parts of the database](#reads-from-crowded-parts-of-the-database) |
 
 The first two are strings because Bazel has no float attribute type.
 They are checked at analysis time.
@@ -407,6 +408,40 @@ such as some eukaryotes in SILVA, report their deepest levels as
 Alignment and assignment are separate actions. Changing only the taxonomy
 file re-runs just the assignment step. Changing the reference sequences
 re-runs alignment too. QC and trimming are untouched either way.
+
+#### Reads from crowded parts of the database
+
+To find where a read might align, minimap2 looks up short stretches of
+it, called seeds, in the database. A seed that occurs in very many
+references says little about where the read belongs and is slow to
+follow up, so minimap2 ignores seeds above a limit. Its short-read preset
+fixes that limit at 1,000, with one retry at 5,000.
+
+A 16S database breaks that assumption. SILVA 138.2 holds 20,870
+Enterobacteriaceae references, and long stretches of the gene are
+identical across thousands of them. Every seed of an *E. coli* read is
+over the limit, all of them are ignored, and the read gets no alignment.
+It would be reported as `unclassified`, with no warning, and the
+organisms with the most references would be the ones under-counted.
+
+So `classify_16s` sets the limit itself: `max_seed_occurrences`, 10,000
+for Illumina. On two MiSeq runs of the ZymoBIOMICS mock community against
+SILVA 138.2:
+
+| Run | Reads | Unclassified at 1,000 | Unclassified at 10,000 | Alignment time |
+|---|---|---|---|---|
+| SRR12538887 (V3-V4) | 5,136 | 1,308 | 100 | 6.6 s to 13.2 s |
+| SRR16961583 (V4-V5) | 4,960 | 1,815 | 300 | 7.0 s to 18.3 s |
+
+The reads that came back are almost all *Escherichia*, *Salmonella* and,
+in the second run, *Staphylococcus*. Raising the limit further recovers
+at most four more reads per run and costs much more: 50,000 took 60 to 75
+seconds.
+
+10,000 was chosen on SILVA. A much larger database may need a higher
+value, and a read whose seeds are all above the limit is still dropped
+silently. For Nanopore, minimap2 works the limit out from the index
+(11,256 on SILVA), and `classify_16s` leaves that alone.
 
 #### Reads that reach the cap
 
@@ -645,7 +680,9 @@ nowhere. A second database holds more identical references than minimap2
 reports per read, to check that such reads stop at genus
 (`tests/make_classify_ties_fixtures.py` writes those fixtures and their
 expected output from the known layout). Detection of the cap itself is
-checked on hand-written PAF files.
+checked on hand-written PAF files. A third database, written by a genrule
+because it has 5,200 identical references, checks that an Illumina read
+from a crowded part of the database is still classified.
 
 ## License
 
