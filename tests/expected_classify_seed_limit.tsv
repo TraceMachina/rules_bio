@@ -1,0 +1,3 @@
+read_id	taxon	rank	confidence
+crowded	Bacteria;Phylumm;Classm;Orderm;Familym;Genusm	genus	1.0000
+alone	Bacteria;Phylumm;Classm;Orderm;Familym;Genusn;Genusn solus	species	1.0000
