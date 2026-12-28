@@ -5,8 +5,9 @@ Run from the repository root to regenerate:
     python3 tests/make_classify_ties_fixtures.py
 
 classify_16s asks minimap2 for at most `max_secondary` secondary
-alignments per read (50 by default), so a read sees at most 51 references.
-These fixtures put more identical references than that in the database.
+alignments per read. The tests set that cap to 50, so a read sees at most
+51 references, and these fixtures put more identical references than that
+in the database.
 
 | References              | Sequence | Lineage ends in          |
 |-------------------------|----------|--------------------------|
@@ -19,11 +20,11 @@ Every read is an exact 250-base copy of part of one sequence, so its true
 placement is known without running an aligner:
 
 - mixed_*: ties 101 references from two species of Genust. The right call
-  is genus. Only 51 of the 101 can be reported at the default cap, and
+  is genus. Only 51 of the 101 can be reported at a cap of 50, and
   whenever the one `beta` reference is among those left out, an unguarded
   classifier calls the read Genust alpha.
-- same_*: ties 52 references that are all Genusu gamma. With the default
-  cap the classifier cannot know the 52nd reference agrees, so it must
+- same_*: ties 52 references that are all Genusu gamma. With a cap
+  of 50 the classifier cannot know the 52nd reference agrees, so it must
   stop at genus. With the cap raised above 52 it can call the species.
 - solo_*: one reference, far below any cap. Species.
 
@@ -55,8 +56,8 @@ READS = [
 
 GENUS = PREFIX + ";%s"
 
-# What each read must be called as, per sequence key, with the default cap
-# and with the cap raised to 100.
+# What each read must be called as, per sequence key, with a cap of 50 and
+# with a cap of 100.
 EXPECTED = {
     "MIXED": (GENUS % "Genust", GENUS % "Genust"),
     "SAME": (GENUS % "Genusu", GENUS % "Genusu;Genusu gamma"),
@@ -86,7 +87,7 @@ def main():
                 fastq.write("@%s exact copy\n%s\n+\n%s\n" % (read_id, read, "I" * READ_LENGTH))
                 rows.append((read_id, key))
 
-    for column, name in enumerate(["expected_classify_ties_default.tsv", "expected_classify_ties_raised.tsv"]):
+    for column, name in enumerate(["expected_classify_ties_cap50.tsv", "expected_classify_ties_cap100.tsv"]):
         with open(os.path.join(HERE, name), "w") as out:
             out.write("read_id\ttaxon\trank\tconfidence\n")
             for read_id, key in rows:

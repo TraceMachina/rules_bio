@@ -143,7 +143,7 @@ format. The raw PAF alignments are in the `alignments` output group.
             doc = "Minimum fraction of the read that must align, 0 to 1.",
         ),
         "max_secondary": attr.int(
-            default = 50,
+            default = 500,
             doc = "Most secondary alignments minimap2 keeps per read (its -N). A read that reaches it may have lost tied references, so it is reported at genus at most. Raise it for databases with many identical sequences.",
         ),
         "_assign": attr.label(

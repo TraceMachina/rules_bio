@@ -368,7 +368,7 @@ How a read is classified:
 
 1. **Align.** minimap2 from the toolchain aligns every read to the
    database with base-level alignment (`-c`), keeping up to
-   `max_secondary` secondary hits (`-N 50` by default). The preset follows `FastqInfo.platform`: `-x sr` for
+   `max_secondary` secondary hits (`-N 500` by default). The preset follows `FastqInfo.platform`: `-x sr` for
    Illumina, `-x map-ont` for Nanopore.
 2. **Filter.** Hits must reach `min_identity` (matching bases over the
    alignment length) and `min_coverage` (fraction of the read aligned).
@@ -394,7 +394,7 @@ output group.
 |---|---|---|
 | `min_identity` | `"0.97"` Illumina, `"0.90"` Nanopore | Minimum alignment identity, 0 to 1 |
 | `min_coverage` | `"0.8"` | Minimum fraction of the read that must align, 0 to 1 |
-| `max_secondary` | `50` | Most secondary alignments minimap2 keeps per read (its `-N`) |
+| `max_secondary` | `500` | Most secondary alignments minimap2 keeps per read (its `-N`) |
 
 The first two are strings because Bazel has no float attribute type.
 They are checked at analysis time.
@@ -420,8 +420,8 @@ So a read that reaches the cap is held at genus, and the assignment step
 prints how many reads that affected:
 
 ```
-classify_16s: 18 classified read(s) reached the cap of 50 secondary alignments,
-so their tied references may be incomplete. 15 of them would have been called
+classify_16s: 1 classified read(s) reached the cap of 500 secondary alignments,
+so their tied references may be incomplete. 1 of them would have been called
 at species and are reported at genus instead. Raise max_secondary to resolve them.
 ```
 
@@ -441,11 +441,13 @@ Two things to know:
   output has `max_secondary` secondary records for it. The extra run
   skips base-level alignment but loads or builds the index again.
 
-On the Nanopore run SRR37290071 against SILVA 138.2 NR99, 18 of 239
-aligned reads reached the default cap, and counting secondaries in the
-alignments alone would have found only 11 of them. With
-`max_secondary = 500`, one read reached it, and alignment took the same
-time.
+On the Nanopore run SRR37290071 against SILVA 138.2 NR99, one of 239
+aligned reads reached the default cap of 500. With `max_secondary = 50`,
+18 reads reached it, and counting secondaries in the alignments alone
+would have found only 11 of them. Alignment took the same time at either
+setting. Illumina reads have not been measured: short exact reads tie
+more references, so expect the cap to be reached more often and a higher
+cap to cost more.
 
 If the `TaxonomyDbInfo` has a prebuilt `index` (`.mmi`), minimap2 uses
 it. Otherwise it indexes `sequences` in memory on each run. For SILVA
