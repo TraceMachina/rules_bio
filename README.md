@@ -445,9 +445,14 @@ On the Nanopore run SRR37290071 against SILVA 138.2 NR99, one of 239
 aligned reads reached the default cap of 500. With `max_secondary = 50`,
 18 reads reached it, and counting secondaries in the alignments alone
 would have found only 11 of them. Alignment took the same time at either
-setting. Illumina reads have not been measured: short exact reads tie
-more references, so expect the cap to be reached more often and a higher
-cap to cost more.
+setting.
+
+Illumina reads reach the cap far more often, because short accurate reads
+tie many more references. On forward reads of SRR12538887 (MiSeq V3-V4,
+ZymoBIOMICS mock community, 5,136 reads), 1,316 reads reached the default
+cap of 500, and it took a cap of 5,000 to bring that down to 7. Alignment
+took 2.8 s, 6.4 s and 16.4 s at caps of 50, 500 and 5,000, and the
+alignment file grew from 29 MB to 608 MB.
 
 If the `TaxonomyDbInfo` has a prebuilt `index` (`.mmi`), minimap2 uses
 it. Otherwise it indexes `sequences` in memory on each run. For SILVA
