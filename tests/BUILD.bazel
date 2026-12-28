@@ -259,3 +259,54 @@ golden_output_test(
     actual = ":classify_ties_default",
     expected = "expected_classify_ties_default.tsv",
 )
+
+classify_16s(
+    name = "classify_ties_raised",
+    src = ":classify_ties_reads",
+    database = ":classify_ties_db",
+    max_secondary = 100,
+)
+
+golden_output_test(
+    name = "classify_16s_raised_cap_test",
+    actual = ":classify_ties_raised",
+    expected = "expected_classify_ties_raised.tsv",
+)
+
+# The cap is applied to chains, before base-level alignment, and aligned
+# hits that score too low are then dropped. So a read can lose tied
+# references to the cap while its alignments show fewer secondaries than
+# the cap. That is hard to stage with a real aligner on a tiny database,
+# so this runs the assignment step on hand-written PAF files with a cap
+# of 3 secondary records:
+#
+#   cap_in_chains_only      2 alignments, 3 secondary chains  -> genus
+#   cap_in_alignments_only  3 secondary alignments, 1 chain   -> genus
+#   below_cap               2 secondaries in both             -> species
+#   capped_two_species      capped, ties already span species -> genus
+#   capped_no_alignment     capped, nothing aligned           -> unclassified
+genrule(
+    name = "classify_cap",
+    srcs = [
+        "classify_cap_alignments.paf",
+        "classify_cap_chains.paf",
+        "classify_cap_reads.fastq",
+        "classify_cap_taxonomy.tsv",
+    ],
+    outs = ["classify_cap_assignments.tsv"],
+    cmd = """$(execpath //bio/private:classify_16s_tool) \\
+        --reads $(execpath classify_cap_reads.fastq) \\
+        --paf $(execpath classify_cap_alignments.paf) \\
+        --chains $(execpath classify_cap_chains.paf) \\
+        --max_secondary 3 \\
+        --taxonomy $(execpath classify_cap_taxonomy.tsv) \\
+        --min_identity 0.97 --min_coverage 0.8 \\
+        --output $@ 2> /dev/null""",
+    tools = ["//bio/private:classify_16s_tool"],
+)
+
+golden_output_test(
+    name = "classify_16s_cap_detection_test",
+    actual = ":classify_cap",
+    expected = "expected_classify_cap.tsv",
+)

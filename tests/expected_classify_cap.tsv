@@ -1,0 +1,6 @@
+read_id	taxon	rank	confidence
+cap_in_chains_only	Bacteria;Phylumw;Classw;Orderw;Familyw;Genusw	genus	1.0000
+cap_in_alignments_only	Bacteria;Phylumw;Classw;Orderw;Familyw;Genusw	genus	1.0000
+below_cap	Bacteria;Phylumw;Classw;Orderw;Familyw;Genusw;Genusw alpha	species	1.0000
+capped_two_species	Bacteria;Phylumw;Classw;Orderw;Familyw;Genusw	genus	1.0000
+capped_no_alignment	unclassified	unclassified	0
