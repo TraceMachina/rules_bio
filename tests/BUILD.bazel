@@ -1,4 +1,4 @@
-load("//bio:defs.bzl", "abundance_table", "classify_16s", "fastq_qc", "golden_output_test", "taxonomy_db", "trim_reads")
+load("//bio:defs.bzl", "abundance_table", "classify_16s", "fastq_qc", "golden_output_test", "microbiome_16s_pipeline", "taxonomy_db", "trim_reads")
 load(":classification_info_test.bzl", "classification_dump", "classification_stub")
 load(":provider_dump.bzl", "taxonomy_db_dump")
 load(":tool_versions.bzl", "tool_versions")
@@ -274,3 +274,22 @@ classification_stub(
         ("species", True),
     ]
 ]
+
+# The whole pipeline from one call: QC, trim, classify and tabulate two
+# samples. The reads are the classify_16s test reads wrapped in primers,
+# so the expected table follows from calls already established above. See
+# make_pipeline_fixtures.py for each sample's composition.
+microbiome_16s_pipeline(
+    name = "pipeline",
+    db = ":classify_db",
+    forward_primer = "CCTACGGGNGGCWGCAG",
+    platform = "illumina",
+    reverse_primer = "GACTACHVGGGTATCTAATCC",
+    samples = glob(["pipeline/*.fastq"]),
+)
+
+golden_output_test(
+    name = "microbiome_16s_pipeline_test",
+    actual = ":pipeline",
+    expected = "expected_pipeline.tsv",
+)

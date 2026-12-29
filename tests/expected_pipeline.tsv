@@ -1,0 +1,6 @@
+taxon	pond_water	soil
+Bacteria;Phylum2;Class2;Order2;Family2;Genusf;Genusf far	2	2
+Bacteria;Phylum1;Class1;Order1;Family1;Genusa;Genusa alpha	3	0
+Bacteria;Phylum1;Class1;Order1;Family1;Genusa;Genusa beta	0	1
+Bacteria;Phylum1;Class1;Order1;Family1;Genusg;unresolved	1	0
+unclassified	1	3
