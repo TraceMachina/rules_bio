@@ -517,8 +517,12 @@ that differ, call the macro once per group, or write the rules out as in
 It fails while loading the BUILD file if `samples` is empty, or if two
 files would give the same sample name.
 
-Adding a sample runs QC, trimming and classification for that sample
-only, then rebuilds the table. The other samples come from cache.
+Adding a sample runs trimming and classification for that sample only,
+then rebuilds the table. The other samples come from cache.
+
+Building the table does not write the QC reports, because nothing
+downstream reads them. Build a `_qc` target to get one, or
+`bazel build //:all` for everything.
 
 `microbiome_16s_pipeline` is a symbolic macro, so `bazel query` shows
 which call created each target.
