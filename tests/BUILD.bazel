@@ -293,3 +293,26 @@ golden_output_test(
     actual = ":pipeline",
     expected = "expected_pipeline.tsv",
 )
+
+# Settings reach the rules: a genus table, and an identity floor that the
+# one-mismatch read in soil (identity 0.996) no longer clears, so it moves
+# to unclassified. The coverage floor of 0.99 checks both primers: the
+# exact reads align end to end once trimmed, but a primer left on would
+# be 17 or 21 unaligned bases in about 270, a coverage near 0.93.
+microbiome_16s_pipeline(
+    name = "pipeline_genus_strict",
+    db = ":classify_db",
+    forward_primer = "CCTACGGGNGGCWGCAG",
+    min_coverage = "0.99",
+    min_identity = "0.999",
+    platform = "illumina",
+    rank = "genus",
+    reverse_primer = "GACTACHVGGGTATCTAATCC",
+    samples = glob(["pipeline/*.fastq"]),
+)
+
+golden_output_test(
+    name = "microbiome_16s_pipeline_settings_test",
+    actual = ":pipeline_genus_strict",
+    expected = "expected_pipeline_genus_strict.tsv",
+)
