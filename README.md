@@ -146,7 +146,7 @@ flowchart TB
 | `trim_reads` | Primer, quality and length trimming | in review |
 | `classify_16s` | Assigns a taxon to every read by aligning it to a 16S database | in review |
 | `abundance_table` | Combines samples into a taxa-by-samples count or proportion table | in review |
-| `microbiome_16s_pipeline` | Macro wiring QC, trimming, classification and abundance for many samples | planned |
+| `microbiome_16s_pipeline` | Macro wiring QC, trimming, classification and abundance for many samples | in review |
 
 ### `fastq_qc`
 
@@ -467,6 +467,66 @@ Adding a sample to `srcs` re-runs only that sample's trimming and
 classification, plus this aggregation. The other samples' results are
 reused from the cache.
 
+### `microbiome_16s_pipeline`
+
+The whole workflow from one call. Most users need only this:
+
+```python
+load("@rules_bio//bio:defs.bzl", "microbiome_16s_pipeline")
+
+microbiome_16s_pipeline(
+    name = "study",
+    samples = glob(["reads/*.fastq"]),    # one file per sample
+    db = ":reference",                    # anything providing TaxonomyDbInfo
+    platform = "illumina",                # or "nanopore", for every sample
+    forward_primer = "CCTACGGGNGGCWGCAG",
+    reverse_primer = "GACTACHVGGGTATCTAATCC",
+)
+```
+
+`bazel build //:study` writes `study.tsv`, the abundance table, with one
+column per sample in `samples` order.
+
+The sample name is the file name without its directory or extension, so
+`reads/pond_water.fastq` is sample `pond_water`. That name is the column
+header and part of each target name. For every sample the macro creates:
+
+| Target | Rule | Output |
+|---|---|---|
+| `study_pond_water_qc` | `fastq_qc` | QC report on the raw reads |
+| `study_pond_water_trimmed` | `trim_reads` | Trimmed reads and trim report |
+| `study_pond_water_taxa` | `classify_16s` | Per-read taxa |
+
+These are ordinary targets. Build one to look at a single sample, or
+feed it to another rule.
+
+| Attribute | Default | Meaning |
+|---|---|---|
+| `samples` | required | FASTQ files (`.fastq` or `.fq`), one per sample |
+| `db` | required | Reference database target |
+| `platform` | required | `"illumina"` or `"nanopore"` |
+| `rank` | `"species"` | Rank of the table's rows |
+| `relative` | `False` | Proportions instead of read counts |
+| `forward_primer`, `reverse_primer`, `require_both_primers`, `max_primer_errors`, `primer_search_window`, `min_quality`, `min_length`, `max_length` | as `trim_reads` | Passed to `trim_reads` |
+| `min_identity`, `min_coverage` | as `classify_16s` | Passed to `classify_16s` |
+
+Every sample gets the same platform, primers and thresholds. For samples
+that differ, call the macro once per group, or write the rules out as in
+[Chaining rules into a pipeline](#chaining-rules-into-a-pipeline).
+
+It fails while loading the BUILD file if `samples` is empty, or if two
+files would give the same sample name.
+
+Adding a sample runs trimming and classification for that sample only,
+then rebuilds the table. The other samples come from cache.
+
+Building the table does not write the QC reports, because nothing
+downstream reads them. Build a `_qc` target to get one, or
+`bazel build //:all` for everything.
+
+`microbiome_16s_pipeline` is a symbolic macro, so `bazel query` shows
+which call created each target.
+
 ### `golden_output_test`
 
 A test rule that diffs a target's single output file against a checked-in
@@ -609,7 +669,38 @@ In MODULE.bazel:
 bazel_dep(name = "rules_bio", version = "0.0.1")
 ```
 
-In a BUILD.bazel file:
+In a BUILD.bazel file, with your reads in `reads/` and a reference
+FASTA and taxonomy table alongside:
+
+```python
+load("@rules_bio//bio:defs.bzl", "microbiome_16s_pipeline", "taxonomy_db")
+
+taxonomy_db(
+    name = "reference",
+    sequences = "reference.fasta",
+    taxonomy = "reference_taxonomy.tsv",
+    version = "1",
+)
+
+microbiome_16s_pipeline(
+    name = "study",
+    samples = glob(["reads/*.fastq"]),
+    db = ":reference",
+    platform = "illumina",
+    forward_primer = "CCTACGGGNGGCWGCAG",
+    reverse_primer = "GACTACHVGGGTATCTAATCC",
+)
+```
+
+Then:
+
+```
+bazel build //:study
+cat bazel-bin/study.tsv
+```
+
+See [`microbiome_16s_pipeline`](#microbiome_16s_pipeline) for what it
+creates. To run a single step, use the rule directly:
 
 ```python
 load("@rules_bio//bio:defs.bzl", "fastq_qc")
@@ -620,8 +711,6 @@ fastq_qc(
     platform = "illumina",
 )
 ```
-
-Then:
 
 ```
 bazel build //:sample1_qc
