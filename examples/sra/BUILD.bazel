@@ -1,0 +1,23 @@
+# Runs fastq_qc on a real nanopore 16S run fetched from the SRA.
+#
+# Targets are tagged "manual" because they download data. Build them
+# explicitly:
+#
+#   bazel test //examples/sra:SRR37290071_qc_test
+
+load("//bio:defs.bzl", "fastq_qc", "golden_output_test")
+
+fastq_qc(
+    name = "SRR37290071_qc",
+    fastq = "@sra_SRR37290071//:reads",
+    platform = "nanopore",
+    sample = "SRR37290071",
+    tags = ["manual"],
+)
+
+golden_output_test(
+    name = "SRR37290071_qc_test",
+    actual = ":SRR37290071_qc",
+    expected = "expected_SRR37290071_qc.txt",
+    tags = ["manual"],
+)

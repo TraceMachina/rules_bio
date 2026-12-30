@@ -1,3 +1,4 @@
+load(":fastq_files.bzl", "FASTQ_EXTENSIONS")
 load(":providers.bzl", "FastqInfo")
 
 def _fastq_qc_impl(ctx):
@@ -22,7 +23,7 @@ def _fastq_qc_impl(ctx):
 fastq_qc = rule(
     implementation = _fastq_qc_impl,
     attrs = {
-        "fastq": attr.label(allow_single_file = [".fastq", ".fq"], mandatory = True),
+        "fastq": attr.label(allow_single_file = FASTQ_EXTENSIONS, mandatory = True),
         "sample": attr.string(doc = "Sample name; defaults to the target name."),
         "platform": attr.string(
             default = "illumina",
